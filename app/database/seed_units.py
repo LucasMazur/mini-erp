@@ -42,6 +42,25 @@ def seed_units() -> None:
             DEFAULT_UNITS,
         )
 
+        connection.execute(
+            """
+            UPDATE units
+            SET code = 'UNI-' || printf(
+                '%06d',
+                (SELECT COUNT(*) FROM units u2 WHERE u2.id <= units.id)
+            )
+            WHERE code IS NULL
+            """
+        )
+        connection.execute(
+            """
+            UPDATE code_sequences
+            SET last_value = (SELECT COUNT(*) FROM units),
+                prefix = 'UNI'
+            WHERE entity = 'units'
+            """
+        )
+
 
 if __name__ == "__main__":
     seed_units()

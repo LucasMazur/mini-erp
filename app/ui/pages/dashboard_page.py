@@ -359,6 +359,12 @@ class DashboardPage(QWidget):
                   AND direction = 'expense'
                   AND transaction_date >= date('now', 'localtime', 'start of month')
                   AND transaction_date < date('now', 'localtime', 'start of month', '+1 month')
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM financial_transactions reversal
+                      WHERE reversal.origin = 'purchase_reversal'
+                        AND reversal.reference_id = financial_transactions.reference_id
+                  )
                 """
             ).fetchone()
 

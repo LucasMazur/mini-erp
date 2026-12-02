@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.product_service import list_products
 from app.services.sales_service import PAYMENT_METHODS, create_sale
 
@@ -93,6 +95,7 @@ class SaleForm(QDialog):
         self.payment_combo = QComboBox()
         self.payment_combo.addItems(sorted(PAYMENT_METHODS))
         info_form.addRow("Forma de pagamento *", self.payment_combo)
+        add_field_help(info_form, self.windowTitle())
         info_layout.addLayout(info_form)
         layout.addWidget(info_card)
 
@@ -124,8 +127,8 @@ class SaleForm(QDialog):
         self.price_input.setPrefix("R$ ")
         self.price_input.setMinimumHeight(42)
         product_form.addRow("Preço unitário", self.price_input)
+        add_field_help(product_form, self.windowTitle())
         products_layout.addLayout(product_form)
-
         self.price_hint = QLabel("Selecione um produto para carregar o preço padrão.")
         self.price_hint.setObjectName("form_section_hint")
         products_layout.addWidget(self.price_hint)
@@ -159,8 +162,8 @@ class SaleForm(QDialog):
         self.discount_input.setMinimumHeight(42)
         self.discount_input.valueChanged.connect(self._update_total)
         discount_form.addRow("Desconto geral", self.discount_input)
+        add_field_help(discount_form, self.windowTitle())
         items_layout.addLayout(discount_form)
-
         self.total_label = QLabel("Total da venda: R$ 0,00")
         self.total_label.setObjectName("sale_total")
         self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight)

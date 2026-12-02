@@ -24,6 +24,10 @@ _FIELD_GUIDES = {
         "Escolha a categoria que melhor organiza este cadastro. Se a opção ainda "
         "não existir, cadastre a categoria antes e depois volte a este formulário."
     ),
+    "unidade de compra": (
+        "Selecione a unidade indicada pelo fornecedor na compra. O sistema usa essa "
+        "unidade para converter a quantidade para a unidade de estoque do material."
+    ),
     "unidade": (
         "Selecione a unidade usada para controlar e movimentar este item. "
         "Mantenha a mesma unidade nas compras, receitas e estoque."
@@ -88,6 +92,10 @@ _FIELD_GUIDES = {
         "Explique características que ajudam a identificar ou vender o item. "
         "Inclua tamanho, cor, modelo ou detalhes importantes, quando aplicável."
     ),
+    "valor total do item": (
+        "Informe o valor total pago por este item da compra, não o valor de cada "
+        "unidade. Exemplo: 2 rolos que custaram R$ 80 no total, informe R$ 80."
+    ),
     "valor": (
         "Informe o valor em reais da operação. Confira se está registrando uma "
         "entrada ou saída e se o valor corresponde ao comprovante."
@@ -129,14 +137,6 @@ _FIELD_GUIDES = {
     "nota fiscal": (
         "Informe o número da nota fiscal ou documento de compra para localizar "
         "a operação posteriormente. Se não houver documento, deixe em branco."
-    ),
-    "unidade de compra": (
-        "Selecione a unidade indicada pelo fornecedor na compra. O sistema usa essa "
-        "unidade para converter a quantidade para a unidade de estoque do material."
-    ),
-    "valor total do item": (
-        "Informe o valor total pago por este item da compra, não o valor de cada "
-        "unidade. Exemplo: 2 rolos que custaram R$ 80 no total, informe R$ 80."
     ),
     "tipo": (
         "Escolha o tipo que corresponde à operação. Essa escolha pode alterar "

@@ -280,7 +280,7 @@ class DashboardPage(QWidget):
         self._reflow_layouts()
 
     def _reflow_layouts(self):
-        if not hasattr(self, "cards_layout"):
+        if not hasattr(self, "charts_layout"):
             return
         width = max(1, self.width())
         self.content_layout.setContentsMargins(16 if width < 760 else 22 if width < 1050 else 28, 16 if width < 760 else 24, 16 if width < 760 else 22 if width < 1050 else 28, 20)

@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.database.connection import get_connection
 from app.services.material_service import (
     create_material,
@@ -89,8 +91,9 @@ class MaterialForm(QDialog):
         self.notes_input.setMaximumHeight(90)
         form.addRow("Observações", self.notes_input)
 
-        layout.addLayout(form)
+        add_field_help(form, self.windowTitle())
 
+        layout.addLayout(form)
         buttons = QHBoxLayout()
 
         cancel_button = QPushButton("Cancelar")

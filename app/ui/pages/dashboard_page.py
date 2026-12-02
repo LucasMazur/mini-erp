@@ -186,7 +186,7 @@ class DashboardPage(QWidget):
         onboarding_hint.setWordWrap(True)
         layout.addWidget(onboarding_hint)
 
-        onboarding_layout = QHBoxLayout()
+        onboarding_layout = QGridLayout()
         onboarding_layout.setSpacing(6)
         onboarding_steps = [
             ("1. Categorias", 7),
@@ -199,7 +199,7 @@ class DashboardPage(QWidget):
             ("8. Vendas", 6),
             ("9. Financeiro", 11),
         ]
-        for step_text, page_index in onboarding_steps:
+        for step_index, (step_text, page_index) in enumerate(onboarding_steps):
             step_button = QPushButton(step_text)
             step_button.setObjectName("dashboard_step_button")
             step_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -208,7 +208,7 @@ class DashboardPage(QWidget):
                 step_button.clicked.connect(
                     lambda checked=False, index=page_index: self.on_navigate(index)
                 )
-            onboarding_layout.addWidget(step_button)
+            onboarding_layout.addWidget(step_button, step_index // 3, step_index % 3)
         layout.addLayout(onboarding_layout)
 
         priority_title = QLabel("O que precisa da sua atenção")

@@ -1,4 +1,5 @@
 from app.database.connection import get_connection
+from app.services.code_service import generate_next_code
 
 CATEGORY_KINDS = {
     "Produto": "product",
@@ -13,6 +14,7 @@ def list_categories(kind=None, include_inactive=False):
     query = """
         SELECT
             c.id,
+            c.code,
             c.name,
             c.kind,
             c.active,
@@ -57,10 +59,12 @@ def create_category(name, kind):
         raise ValueError("Selecione um tipo de categoria.")
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        code = generate_next_code(connection, "categories", "CAT")
         try:
             cursor = connection.execute(
-                "INSERT INTO categories (name, kind) VALUES (?, ?)",
-                (name, kind),
+                "INSERT INTO categories (code, name, kind) VALUES (?, ?, ?)",
+                (code, name, kind),
             )
         except Exception as error:
             if "UNIQUE constraint failed" in str(error):

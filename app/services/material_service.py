@@ -1,5 +1,6 @@
 
 from app.database.connection import get_connection
+from app.services.code_service import generate_next_code
 
 
 def _validate_material(
@@ -66,6 +67,8 @@ def create_material(
     )
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        code = generate_next_code(connection, "materials", "MAT")
         cursor = connection.execute(
             """
             INSERT INTO materials (
@@ -80,7 +83,7 @@ def create_material(
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                code.strip() or None if code else None,
+                code,
                 name.strip(),
                 category_id,
                 stock_unit_id,
@@ -169,8 +172,7 @@ def update_material(
         cursor = connection.execute(
             """
             UPDATE materials
-            SET code = ?,
-                name = ?,
+            SET name = ?,
                 category_id = ?,
                 stock_unit_id = ?,
                 minimum_stock_quantity_milli = ?,
@@ -179,7 +181,6 @@ def update_material(
             WHERE id = ?
             """,
             (
-                code.strip() or None if code else None,
                 name.strip(),
                 category_id,
                 stock_unit_id,

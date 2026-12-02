@@ -165,10 +165,10 @@ class MainWindow(QMainWindow):
 
         titles = QVBoxLayout()
         titles.setSpacing(2)
-        self.current_page_title = QLabel("Visão geral")
+        self.current_page_title = QLabel("MAZURON ERP")
         self.current_page_title.setObjectName("topbar_title")
         titles.addWidget(self.current_page_title)
-        self.current_page_subtitle = QLabel(self.PAGE_INFO[0][1])
+        self.current_page_subtitle = QLabel("Sistema de gestão • " + self.PAGE_INFO[0][0])
         self.current_page_subtitle.setObjectName("topbar_subtitle")
         titles.addWidget(self.current_page_subtitle)
         layout.addLayout(titles)
@@ -192,8 +192,8 @@ class MainWindow(QMainWindow):
     def _navigate_to(self, index):
         self.pages.setCurrentIndex(index)
         title, subtitle = self.PAGE_INFO[index]
-        self.current_page_title.setText(title)
-        self.current_page_subtitle.setText(subtitle)
+        self.current_page_title.setText("MAZURON ERP")
+        self.current_page_subtitle.setText(f"Sistema de gestão • {title}  /  {subtitle}")
 
         page = self.pages.widget(index)
         refresh = getattr(page, "refresh_data", None)

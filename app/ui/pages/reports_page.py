@@ -140,6 +140,9 @@ class ReportsPage(QWidget):
         month_button = QPushButton("Este mês")
         month_button.clicked.connect(self._current_month)
         filters.addWidget(month_button)
+        all_time_button = QPushButton("Todo o período")
+        all_time_button.clicked.connect(self._all_time)
+        filters.addWidget(all_time_button)
         filters.addStretch()
         layout.addLayout(filters)
 
@@ -973,6 +976,11 @@ class ReportsPage(QWidget):
         today = QDate.currentDate()
         self.start_date.setDate(today.addDays(1 - today.day()))
         self.end_date.setDate(today)
+        self.refresh_data()
+
+    def _all_time(self):
+        self.start_date.setDate(QDate(1900, 1, 1))
+        self.end_date.setDate(QDate.currentDate())
         self.refresh_data()
 
     def refresh_data(self):

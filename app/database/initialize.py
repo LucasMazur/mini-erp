@@ -653,6 +653,13 @@ def initialize_database() -> None:
             WHERE consignment_settlement_id IS NOT NULL
             """,
         ],
+        16: [
+            """
+            ALTER TABLE materials
+            ADD COLUMN target_stock_quantity_milli INTEGER NOT NULL DEFAULT 0
+                CHECK (target_stock_quantity_milli >= 0)
+            """,
+        ],
         15: [
             """
             UPDATE materials

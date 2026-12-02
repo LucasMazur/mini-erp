@@ -68,7 +68,7 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.setObjectName("page_stack")
         for page in (
-            DashboardPage(), ProductsPage(), MaterialsPage(), PurchasesPage(),
+            DashboardPage(on_navigate=self._navigate_to), ProductsPage(), MaterialsPage(), PurchasesPage(),
             RecipesPage(), ProductionsPage(), SalesPage(), CategoriesPage(),
             SuppliersPage(), ReportsPage(), SellersPage(),
         ):

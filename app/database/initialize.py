@@ -749,6 +749,27 @@ def initialize_database() -> None:
             "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'units', 'UNI', COUNT(*) FROM units",
             "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'sellers', 'LOJ', COUNT(*) FROM sellers",
         ],
+        18: [
+            """
+            CREATE TABLE financial_entries (
+                id INTEGER PRIMARY KEY,
+                entry_type TEXT NOT NULL
+                    CHECK (entry_type IN ('receivable', 'payable')),
+                description TEXT NOT NULL,
+                category TEXT,
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                due_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'settled', 'canceled')),
+                settled_date TEXT,
+                payment_method TEXT,
+                transaction_id INTEGER UNIQUE
+                    REFERENCES financial_transactions(id) ON DELETE RESTRICT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            "CREATE INDEX idx_financial_entries_status_due ON financial_entries(status, due_date)",
+        ],
     }
 
     with get_connection() as connection:

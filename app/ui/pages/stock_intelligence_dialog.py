@@ -42,7 +42,7 @@ class StockIntelligenceDialog(QDialog):
         layout.addWidget(self.summary_label)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(11)
+        self.table.setColumnCount(12)
         self.table.setHorizontalHeaderLabels([
             "Material",
             "Estoque atual",
@@ -52,6 +52,7 @@ class StockIntelligenceDialog(QDialog):
             "Consumo 30d",
             "Consumo 60d",
             "Consumo 90d",
+            "Custo unitário",
             "Custo estimado",
             "Última movimentação",
             "Situação",
@@ -72,7 +73,7 @@ class StockIntelligenceDialog(QDialog):
         header.setSectionResizeMode(
             0, header.ResizeMode.Stretch
         )
-        for column in range(1, 11):
+        for column in range(1, 12):
             header.setSectionResizeMode(
                 column, header.ResizeMode.ResizeToContents
             )
@@ -104,6 +105,13 @@ class StockIntelligenceDialog(QDialog):
                 ".", ","
             ).replace("X", ".")
         )
+
+    def _format_unit_cost(self, cost_cents_per_milli, unit):
+        # Converte centavos por milésimo da unidade para R$/unidade.
+        value = cost_cents_per_milli * 1_000_000 / 100
+        return f"R$ {float(value):,.4f}/{unit}".replace(",", "X").replace(
+            ".", ","
+        ).replace("X", ".")
 
     def load_data(self):
         materials = get_stock_intelligence()
@@ -148,6 +156,9 @@ class StockIntelligenceDialog(QDialog):
                 f'{self._format_quantity(material["consumption_30d_milli"])} {unit}',
                 f'{self._format_quantity(material["consumption_60d_milli"])} {unit}',
                 f'{self._format_quantity(material["consumption_90d_milli"])} {unit}',
+                self._format_unit_cost(
+                    material["average_cost_cents_per_milli"], unit
+                ),
                 self._format_money(
                     material["estimated_replenishment_cost_cents"]
                 ),
@@ -157,12 +168,12 @@ class StockIntelligenceDialog(QDialog):
 
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
-                if column in range(1, 9):
+                if column in range(1, 10):
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignRight
                         | Qt.AlignmentFlag.AlignVCenter
                     )
-                if column == 10:
+                if column == 11:
                     if material["status"] == "Sem estoque":
                         background, foreground = "#FDE8E8", "#B42318"
                     elif material["status"] == "Abaixo do mínimo":

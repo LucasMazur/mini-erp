@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt, QDate
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -43,8 +44,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("MAZURON ERP")
-        self.resize(1360, 850)
         self.setMinimumSize(680, 520)
+        self._fit_to_screen()
         self.menu_buttons = {}
         self.sidebar = None
         self.sidebar_layout = None
@@ -54,6 +55,19 @@ class MainWindow(QMainWindow):
         self.tagline_widget = None
         self.footer_widget = None
         self._create_interface()
+
+    def _fit_to_screen(self):
+        """Start inside the available desktop area, including VNC desktops."""
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            self.resize(1100, 720)
+            return
+        area = screen.availableGeometry()
+        width = max(self.minimumWidth(), min(1360, area.width() - 24))
+        height = max(self.minimumHeight(), min(850, area.height() - 48))
+        x = area.x() + (area.width() - width) // 2
+        y = area.y() + 8
+        self.setGeometry(x, y, width, height)
 
     def _create_interface(self):
         central_widget = QWidget()

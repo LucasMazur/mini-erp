@@ -165,8 +165,8 @@ def add_field_help(form, form_title=None):
         help_button.setFixedSize(20, 20)
         guide = _guide_for(label_text, title)
         help_button.clicked.connect(
-            lambda checked=False, text=guide, name=label_text: QMessageBox.information(
-                wrapper,
+            lambda checked=False, text=guide, name=label_text, parent=wrapper: QMessageBox.information(
+                parent,
                 f"Como preencher — {name.replace('*', '').strip()}",
                 text,
             )

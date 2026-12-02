@@ -4,6 +4,7 @@ QWidget {
     font-family: "Segoe UI";
     font-size: 13px;
     color: #E7ECF7;
+    background: #101827;
 }
 QMainWindow, #app_shell, #content_area, #page_stack { background: #101827; }
 QLabel { background: transparent; }

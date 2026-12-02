@@ -98,6 +98,46 @@ _FIELD_GUIDES = {
     "email": (
         "Informe um endereço de e-mail válido, caso seja necessário contato por e-mail."
     ),
+    "aplicar a": (
+        "Defina se esta categoria será usada para produtos acabados ou materiais. "
+        "Escolha o tipo correto para que a categoria apareça nos cadastros correspondentes."
+    ),
+    "tipo de comissao": (
+        "Escolha como a comissão será calculada (por percentual ou valor fixo). "
+        "Depois preencha o campo Comissão usando a mesma regra selecionada."
+    ),
+    "comissao": (
+        "Informe a taxa ou o valor de comissão conforme o tipo escolhido. "
+        "Confira se o valor corresponde ao acordo com o vendedor."
+    ),
+    "responsavel": (
+        "Informe a pessoa responsável pelo contato ou pela loja consignada. "
+        "Use o nome que permita identificar quem acompanha a operação."
+    ),
+    "endereco": (
+        "Informe o endereço completo, incluindo rua, número, complemento e cidade, "
+        "quando esses dados forem necessários para entrega ou contato."
+    ),
+    "documento": (
+        "Informe o CPF ou CNPJ do fornecedor, quando disponível. Confira os dígitos "
+        "com o documento oficial antes de salvar."
+    ),
+    "frete": (
+        "Informe o valor total do frete desta compra em reais. Se não houve frete, "
+        "mantenha zero. O valor é considerado no custo registrado da compra."
+    ),
+    "nota fiscal": (
+        "Informe o número da nota fiscal ou documento de compra para localizar "
+        "a operação posteriormente. Se não houver documento, deixe em branco."
+    ),
+    "unidade de compra": (
+        "Selecione a unidade indicada pelo fornecedor na compra. O sistema usa essa "
+        "unidade para converter a quantidade para a unidade de estoque do material."
+    ),
+    "valor total do item": (
+        "Informe o valor total pago por este item da compra, não o valor de cada "
+        "unidade. Exemplo: 2 rolos que custaram R$ 80 no total, informe R$ 80."
+    ),
     "tipo": (
         "Escolha o tipo que corresponde à operação. Essa escolha pode alterar "
         "como o sistema registra o movimento e apresenta os relatórios."

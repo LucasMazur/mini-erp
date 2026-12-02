@@ -667,8 +667,30 @@ def initialize_database() -> None:
             SET quantity_milli = quantity_milli * 1000
             """,
             """
+            DROP TRIGGER IF EXISTS prevent_update_finalized_recipe_item
+            """,
+            """
             UPDATE recipe_items
             SET quantity_milli = quantity_milli * 1000
+            """,
+            """
+            CREATE TRIGGER prevent_update_finalized_recipe_item
+            BEFORE UPDATE ON recipe_items
+            WHEN EXISTS (
+                SELECT 1
+                FROM recipe_versions
+                WHERE id = OLD.recipe_version_id
+                  AND finalized_at IS NOT NULL
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM recipe_versions
+                WHERE id = NEW.recipe_version_id
+                  AND finalized_at IS NOT NULL
+            )
+            BEGIN
+                SELECT RAISE(ABORT, 'Versão da receita já finalizada.');
+            END
             """,
             """
             UPDATE productions

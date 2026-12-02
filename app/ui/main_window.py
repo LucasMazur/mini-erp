@@ -23,6 +23,7 @@ from app.ui.pages.suppliers_page import SuppliersPage
 from app.ui.pages.sellers_page import SellersPage
 from app.ui.pages.reports_page import ReportsPage
 from app.ui.pages.financial_control_page import FinancialControlPage
+from app.ui.pages.projects_page import ProjectsPage
 
 
 class MainWindow(QMainWindow):
@@ -39,6 +40,7 @@ class MainWindow(QMainWindow):
         9: ("Relatórios", "Analise resultados e consulte seu histórico."),
         10: ("Vendedores", "Acompanhe consignações, vendas e repasses."),
         11: ("Financeiro", "Controle contas a pagar, receber e vencimentos."),
+        12: ("Projetos", "Gerencie briefing, planejamento, execução e entrega de projetos."),
     }
 
     def __init__(self):
@@ -94,7 +96,7 @@ class MainWindow(QMainWindow):
         for page in (
             DashboardPage(on_navigate=self._navigate_to), ProductsPage(), MaterialsPage(), PurchasesPage(),
             RecipesPage(), ProductionsPage(), SalesPage(), CategoriesPage(),
-            SuppliersPage(), ReportsPage(), SellersPage(), FinancialControlPage(),
+            SuppliersPage(), ReportsPage(), SellersPage(), FinancialControlPage(), ProjectsPage(),
         ):
             self.pages.addWidget(page)
 
@@ -149,7 +151,7 @@ class MainWindow(QMainWindow):
             layout, "GESTÃO",
             [("▤", "Categorias", 7), ("♧", "Fornecedores", 8),
              ("▥", "Relatórios", 9), ("♙", "Vendedores", 10),
-             ("$", "Financeiro", 11)]
+             ("$", "Financeiro", 11), ("▣", "Projetos", 12)]
         )
 
         layout.addStretch()

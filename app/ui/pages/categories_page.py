@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.category_service import (
     create_category,
     deactivate_category,
@@ -56,8 +58,8 @@ class CategoryForm(QDialog):
         self.kind_combo.addItem("Produto", "product")
         self.kind_combo.addItem("Material", "material")
         form.addRow("Aplicar a *", self.kind_combo)
+        add_field_help(form, self.windowTitle())
         layout.addLayout(form)
-
         if category:
             self.name_input.setText(category["name"])
             index = self.kind_combo.findData(category["kind"])

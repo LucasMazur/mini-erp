@@ -127,6 +127,27 @@ def _guide_for(label, form_title):
     )
 
 
+
+def create_help_button(parent, label, guide=None, form_title=None):
+    button = QToolButton(parent)
+    button.setText("?")
+    button.setObjectName("field_help_button")
+    button.setToolTip(f"Ajuda sobre: {label.replace('*', '').strip()}")
+    button.setAutoRaise(True)
+    button.setCursor(Qt.CursorShape.WhatsThisCursor)
+    button.setFixedSize(20, 20)
+    help_text = guide or _guide_for(label, form_title or "Cadastro")
+    button.clicked.connect(
+        lambda checked=False, text=help_text, name=label, owner=parent:
+            QMessageBox.information(
+                owner,
+                f"Como preencher — {name.replace('*', '').strip()}",
+                text,
+            )
+    )
+    return button
+
+
 def add_field_help(form, form_title=None):
     """Adds a small contextual help button beside each labeled form field."""
     if not isinstance(form, QFormLayout):

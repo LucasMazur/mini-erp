@@ -74,6 +74,16 @@ class MaterialForm(QDialog):
         self.minimum_stock_input.setSingleStep(1)
         form.addRow("Estoque mínimo", self.minimum_stock_input)
 
+        self.target_stock_input = QDoubleSpinBox()
+        self.target_stock_input.setDecimals(6)
+        self.target_stock_input.setMinimum(0)
+        self.target_stock_input.setMaximum(999999999)
+        self.target_stock_input.setSingleStep(1)
+        self.target_stock_input.setToolTip(
+            "Quantidade desejada para orientar a reposição do material."
+        )
+        form.addRow("Estoque ideal", self.target_stock_input)
+
         self.notes_input = QTextEdit()
         self.notes_input.setMaximumHeight(90)
         form.addRow("Observações", self.notes_input)
@@ -152,6 +162,8 @@ class MaterialForm(QDialog):
 
         minimum = self.material["minimum_stock_quantity_milli"]
         self.minimum_stock_input.setValue(minimum / 1_000_000)
+        target = self.material.get("target_stock_quantity_milli", 0)
+        self.target_stock_input.setValue(target / 1_000_000)
 
         self.notes_input.setPlainText(
             self.material["notes"] or ""
@@ -181,6 +193,19 @@ class MaterialForm(QDialog):
             self.minimum_stock_input.value() * 1_000_000
         )
 
+        target_stock = round(
+            self.target_stock_input.value() * 1_000_000
+        )
+
+        if target_stock and target_stock < minimum_stock:
+            QMessageBox.warning(
+                self,
+                "Estoque ideal inválido",
+                "O estoque ideal não pode ser menor que o estoque mínimo.",
+            )
+            self.target_stock_input.setFocus()
+            return
+
         try:
             if self.material:
                 update_material(
@@ -190,6 +215,7 @@ class MaterialForm(QDialog):
                     category_id=self.category_combo.currentData(),
                     stock_unit_id=self.unit_combo.currentData(),
                     minimum_stock_quantity_milli=minimum_stock,
+                    target_stock_quantity_milli=target_stock,
                     notes=self.notes_input.toPlainText(),
                 )
 

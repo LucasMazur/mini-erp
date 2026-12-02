@@ -47,6 +47,7 @@ def test_db(tmp_path, monkeypatch):
                 notes TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 minimum_stock_quantity_milli INTEGER NOT NULL DEFAULT 0,
+                target_stock_quantity_milli INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (category_id) REFERENCES categories(id),
                 FOREIGN KEY (stock_unit_id) REFERENCES units(id)
             );
@@ -139,3 +140,43 @@ def test_deactivate_material(test_db):
     material = material_service.get_material(material_id)
 
     assert material["active"] == 0
+
+
+def test_create_material_with_target_stock(test_db):
+    material_id = material_service.create_material(
+        name="PLA",
+        stock_unit_id=1,
+        minimum_stock_quantity_milli=500000,
+        target_stock_quantity_milli=2000000,
+    )
+
+    material = material_service.get_material(material_id)
+
+    assert material["minimum_stock_quantity_milli"] == 500000
+    assert material["target_stock_quantity_milli"] == 2000000
+
+
+def test_target_stock_cannot_be_below_minimum(test_db):
+    with pytest.raises(ValueError, match="estoque ideal"):
+        material_service.create_material(
+            name="PLA",
+            stock_unit_id=1,
+            minimum_stock_quantity_milli=500000,
+            target_stock_quantity_milli=400000,
+        )
+
+
+def test_update_material_target_stock(test_db):
+    material_id = material_service.create_material("PLA", 1)
+
+    material_service.update_material(
+        material_id=material_id,
+        name="PLA",
+        stock_unit_id=1,
+        minimum_stock_quantity_milli=500000,
+        target_stock_quantity_milli=2000000,
+    )
+
+    material = material_service.get_material(material_id)
+
+    assert material["target_stock_quantity_milli"] == 2000000

@@ -1,5 +1,7 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
+    QCompleter,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -28,6 +30,14 @@ class RecipeForm(QDialog):
         form = QFormLayout()
 
         self.product_combo = QComboBox()
+        self.product_combo.setEditable(True)
+        self.product_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.product_combo.setPlaceholderText("Digite o código ou a descrição do produto...")
+        completer = QCompleter(self.product_combo.model(), self.product_combo)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.product_combo.setCompleter(completer)
         form.addRow("Produto:", self.product_combo)
 
         self.name_input = QLineEdit()
@@ -55,17 +65,20 @@ class RecipeForm(QDialog):
         products = list_products()
 
         for product in products:
-            self.product_combo.addItem(
-                product["name"],
-                product["id"],
-            )
+            label = f'{product["code"]} • {product["name"]}' if product["code"] else product["name"]
+            self.product_combo.addItem(label, product["id"])
 
         if not products:
             self.product_combo.addItem("Nenhum produto cadastrado")
             self.product_combo.setEnabled(False)
 
     def save_recipe(self):
-        product_id = self.product_combo.currentData()
+        index = self.product_combo.currentIndex()
+        product_id = (
+            self.product_combo.itemData(index)
+            if index >= 0 and self.product_combo.currentText() == self.product_combo.itemText(index)
+            else None
+        )
         name = self.name_input.text()
         is_default = self.default_checkbox.isChecked()
 

@@ -228,6 +228,7 @@ class MaterialForm(QDialog):
                     category_id=self.category_combo.currentData(),
                     stock_unit_id=self.unit_combo.currentData(),
                     minimum_stock_quantity_milli=minimum_stock,
+                    target_stock_quantity_milli=target_stock,
                     notes=self.notes_input.toPlainText(),
                 )
 

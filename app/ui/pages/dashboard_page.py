@@ -197,6 +197,7 @@ class DashboardPage(QWidget):
             ("6. Compras", 3),
             ("7. Produção", 5),
             ("8. Vendas", 6),
+            ("9. Financeiro", 11),
         ]
         for step_text, page_index in onboarding_steps:
             step_button = QPushButton(step_text)

@@ -1,6 +1,7 @@
 from fractions import Fraction
 
 from app.database.connection import get_connection
+from app.services.code_service import generate_next_code
 from app.services.stock_service import (
     _get_balances,
     _register_stock_movement,
@@ -37,15 +38,18 @@ def create_seller(
     _validate_commission(commission_type, commission_value)
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        code = generate_next_code(connection, "sellers", "LOJ")
         cursor = connection.execute(
             """
             INSERT INTO sellers (
-                name, contact_name, phone, address,
+                code, name, contact_name, phone, address,
                 commission_type, commission_value, notes
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
+                code,
                 name,
                 (contact_name or "").strip() or None,
                 (phone or "").strip() or None,

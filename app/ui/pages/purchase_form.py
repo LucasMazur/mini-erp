@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.database.connection import get_connection
 from app.services.purchase_service import create_purchase
 
@@ -80,8 +82,9 @@ class PurchaseForm(QDialog):
         )
         form.addRow("Nota fiscal", self.invoice_input)
 
-        layout.addLayout(form)
+        add_field_help(form, self.windowTitle())
 
+        layout.addLayout(form)
         items_title = QLabel("Itens da compra")
         items_title.setObjectName("page_subtitle")
         layout.addWidget(items_title)
@@ -115,8 +118,9 @@ class PurchaseForm(QDialog):
         self.item_value_input.setPrefix("R$ ")
         item_form.addRow("Valor total do item", self.item_value_input)
 
-        layout.addLayout(item_form)
+        add_field_help(item_form, self.windowTitle())
 
+        layout.addLayout(item_form)
         add_button = QPushButton("+ Adicionar item")
         add_button.clicked.connect(self._add_item)
         layout.addWidget(add_button)
@@ -161,8 +165,9 @@ class PurchaseForm(QDialog):
         self.discount_input.setPrefix("R$ ")
         totals_form.addRow("Desconto", self.discount_input)
 
-        layout.addLayout(totals_form)
+        add_field_help(totals_form, self.windowTitle())
 
+        layout.addLayout(totals_form)
         self.total_label = QLabel("Total: R$ 0,00")
         self.total_label.setObjectName("page_title")
         self.total_label.setAlignment(

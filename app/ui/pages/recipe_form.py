@@ -11,6 +11,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.product_service import list_products
 from app.services.recipe_service import create_recipe
 
@@ -49,8 +51,9 @@ class RecipeForm(QDialog):
         )
         form.addRow("", self.default_checkbox)
 
-        layout.addLayout(form)
+        add_field_help(form, self.windowTitle())
 
+        layout.addLayout(form)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
             | QDialogButtonBox.StandardButton.Cancel

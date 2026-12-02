@@ -420,6 +420,21 @@ class DashboardPage(QWidget):
                 """
             ).fetchall()
 
+            low_stock_total = connection.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM (
+                    SELECT m.id
+                    FROM materials m
+                    LEFT JOIN stock_movements sm ON sm.material_id = m.id
+                    WHERE m.active = 1 AND m.minimum_stock_quantity_milli > 0
+                    GROUP BY m.id
+                    HAVING COALESCE(SUM(sm.quantity_milli), 0)
+                        <= m.minimum_stock_quantity_milli
+                )
+                """
+            ).fetchone()["total"]
+
         self.value_labels["sales_month"].setText(
             self._format_currency(sales["total"])
         )
@@ -435,7 +450,7 @@ class DashboardPage(QWidget):
         self.value_labels["stock_value"].setText(
             self._format_currency(stock_value["total"])
         )
-        self.value_labels["low_stock_count"].setText(str(len(low_stock)))
+        self.value_labels["low_stock_count"].setText(str(low_stock_total))
         self.value_labels["low_stock_count"].setStyleSheet(
             "color: #B42318;" if low_stock else "color: #187443;"
         )

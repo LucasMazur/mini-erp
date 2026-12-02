@@ -17,7 +17,18 @@ def test_database(tmp_path, monkeypatch):
 
     connection.execute(
         """
+        CREATE TABLE code_sequences (
+            entity TEXT PRIMARY KEY,
+            prefix TEXT NOT NULL,
+            last_value INTEGER NOT NULL
+        )
+        """
+    )
+
+    connection.execute(
+        """
         CREATE TABLE suppliers (
+            code TEXT,
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
             document TEXT,
@@ -56,6 +67,7 @@ def test_create_supplier_without_document(test_database):
     supplier = supplier_service.get_supplier(supplier_id)
 
     assert supplier["name"] == "Fornecedor de PLA"
+    assert supplier["code"] == "FOR-000001"
     assert supplier["document"] is None
     assert supplier["active"] == 1
 

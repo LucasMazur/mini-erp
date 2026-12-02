@@ -158,21 +158,21 @@ class DashboardPage(QWidget):
         scroll_area.setWidget(content_widget)
 
         layout = QVBoxLayout(content_widget)
-        layout.setContentsMargins(35, 30, 35, 30)
-        layout.setSpacing(16)
+        layout.setContentsMargins(28, 24, 28, 28)
+        layout.setSpacing(14)
 
-        title = QLabel("Visão geral")
-        title.setObjectName("page_title")
+        title = QLabel("Resumo do negócio")
+        title.setObjectName("section_title")
         layout.addWidget(title)
 
         subtitle = QLabel(
-            "Indicadores de vendas, financeiro, estoque e desempenho do negócio."
+            "Acompanhe o desempenho do mês e os resultados acumulados da operação."
         )
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(subtitle)
 
         cards_layout = QGridLayout()
-        cards_layout.setSpacing(14)
+        cards_layout.setSpacing(12)
         indicators = [
             ("Vendas do mês", "sales_month", "R$ 0,00"),
             ("Faturamento acumulado", "sales_all_time", "R$ 0,00"),
@@ -189,11 +189,11 @@ class DashboardPage(QWidget):
         for index, (name, key, value) in enumerate(indicators):
             card, value_label = self._create_card(name, value)
             self.value_labels[key] = value_label
-            cards_layout.addWidget(card, index // 3, index % 3)
+            cards_layout.addWidget(card, index // 4, index % 4)
         layout.addLayout(cards_layout)
 
         charts_layout = QGridLayout()
-        charts_layout.setSpacing(18)
+        charts_layout.setSpacing(14)
         self.monthly_chart = MonthlyChart()
         self.top_products_chart = BarChart(
             "Produtos mais vendidos — histórico completo"
@@ -211,8 +211,8 @@ class DashboardPage(QWidget):
         card = QFrame()
         card.setObjectName("dashboard_card")
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(20, 16, 20, 16)
-        card_layout.setSpacing(8)
+        card_layout.setContentsMargins(16, 14, 16, 14)
+        card_layout.setSpacing(7)
         name_label = QLabel(name)
         name_label.setObjectName("card_name")
         value_label = QLabel(value)

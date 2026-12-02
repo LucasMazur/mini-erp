@@ -44,8 +44,14 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("MAZURON ERP")
         self.resize(1360, 850)
-        self.setMinimumSize(1024, 680)
+        self.setMinimumSize(680, 520)
         self.menu_buttons = {}
+        self.sidebar = None
+        self.sidebar_layout = None
+        self.menu_sections = []
+        self.brand_text_widget = None
+        self.tagline_widget = None
+        self.footer_widget = None
         self._create_interface()
 
     def _create_interface(self):
@@ -57,7 +63,8 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        main_layout.addWidget(self._create_sidebar())
+        self.sidebar = self._create_sidebar()
+        main_layout.addWidget(self.sidebar)
 
         content_area = QWidget()
         content_area.setObjectName("content_area")
@@ -111,7 +118,8 @@ class MainWindow(QMainWindow):
         tagline.setObjectName("brand_tagline")
         tagline.setWordWrap(True)
         layout.addWidget(tagline)
-        layout.addSpacing(22)
+        self.tagline_widget = tagline
+        layout.addSpacing(14)
 
         self._add_menu_section(layout, "INÍCIO", [("⌂", "Visão geral", 0)])
         self._add_menu_section(
@@ -141,18 +149,24 @@ class MainWindow(QMainWindow):
         footer_text.setWordWrap(True)
         footer_layout.addWidget(footer_text)
         layout.addWidget(footer)
+        self.footer_widget = footer
+        self.sidebar_layout = layout
         return sidebar
 
     def _add_menu_section(self, layout, title, items):
         section = QLabel(title)
         section.setObjectName("menu_section")
+        self.menu_sections.append(section)
         layout.addWidget(section)
         for symbol, label, page_index in items:
             button = QPushButton(f"{symbol}    {label}")
             button.setObjectName("menu_button")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
-            button.setMinimumHeight(39)
+            button.setMinimumHeight(38)
+            button.setToolTip(label)
+            button.setProperty("menu_symbol", symbol)
+            button.setProperty("menu_label", label)
             self.menu_buttons[page_index] = button
             button.clicked.connect(
                 lambda checked=False, index=page_index: self._navigate_to(index)
@@ -163,8 +177,8 @@ class MainWindow(QMainWindow):
         topbar = QFrame()
         topbar.setObjectName("topbar")
         layout = QHBoxLayout(topbar)
-        layout.setContentsMargins(30, 15, 32, 15)
-        layout.setSpacing(14)
+        layout.setContentsMargins(22, 12, 22, 12)
+        layout.setSpacing(10)
 
         titles = QVBoxLayout()
         titles.setSpacing(2)
@@ -177,7 +191,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(titles)
         layout.addStretch()
 
-        self.date_label = QLabel(QDate.currentDate().toString("dddd, dd/MM/yyyy"))
+        self.date_label = QLabel(QDate.currentDate().toString("dd/MM/yyyy"))
         self.date_label.setObjectName("topbar_date")
         layout.addWidget(self.date_label)
 
@@ -186,6 +200,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(local_status)
 
         sale_button = QPushButton("+ Nova venda")
+        self.sale_button = sale_button
         sale_button.setObjectName("topbar_action")
         sale_button.setCursor(Qt.CursorShape.PointingHandCursor)
         sale_button.clicked.connect(lambda: self._navigate_to(6))
@@ -205,3 +220,33 @@ class MainWindow(QMainWindow):
 
         for page_index, button in self.menu_buttons.items():
             button.setChecked(page_index == index)
+
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width = self.width()
+        compact = width < 1120
+        narrow = width < 820
+
+        self.sidebar.setFixedWidth(76 if compact else 238)
+        self.sidebar_layout.setContentsMargins(
+            8 if compact else 16, 16, 8 if compact else 16, 12
+        )
+        self.tagline_widget.setVisible(not compact)
+        self.footer_widget.setVisible(not compact)
+        for section in self.menu_sections:
+            section.setVisible(not compact)
+
+        for button in self.menu_buttons.values():
+            symbol = button.property("menu_symbol")
+            label = button.property("menu_label")
+            button.setText(str(symbol) if compact else f"{symbol}    {label}")
+            button.setMinimumHeight(42 if compact else 38)
+            button.setStyleSheet(
+                "text-align: center; padding: 8px 2px;" if compact else ""
+            )
+
+        self.date_label.setVisible(not narrow)
+        self.current_page_subtitle.setVisible(not narrow)
+        self.sale_button.setText("+" if narrow else "+ Nova venda")
+        self.sale_button.setToolTip("Nova venda")

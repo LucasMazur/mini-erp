@@ -28,7 +28,7 @@ class BarChart(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QColor("#263445"))
+        painter.setPen(QColor("#EAF0FC"))
         font = QFont()
         font.setPointSize(11)
         font.setBold(True)
@@ -36,7 +36,7 @@ class BarChart(QWidget):
         painter.drawText(0, 20, self.title)
 
         if not self.values:
-            painter.setPen(QColor("#8290A0"))
+            painter.setPen(QColor("#8D9BB6"))
             painter.drawText(0, 60, "Sem dados para o período.")
             return
 
@@ -49,7 +49,7 @@ class BarChart(QWidget):
 
         for index, (label, value) in enumerate(self.values):
             y = top + index * row_height
-            painter.setPen(QColor("#526174"))
+            painter.setPen(QColor("#A8B5CC"))
             painter.drawText(
                 QRectF(0, y, label_width - 8, row_height),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
@@ -57,12 +57,12 @@ class BarChart(QWidget):
             )
             background = QRectF(label_width, y + 7, bar_width, 13)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#E8EDF2"))
+            painter.setBrush(QColor("#253149"))
             painter.drawRoundedRect(background, 6, 6)
             filled = QRectF(
                 label_width, y + 7, bar_width * value / max_value, 13
             )
-            painter.setBrush(QColor("#526B86"))
+            painter.setBrush(QColor("#7C5CFF"))
             painter.drawRoundedRect(filled, 6, 6)
             painter.setPen(QColor("#263445"))
             painter.drawText(
@@ -107,11 +107,11 @@ class MonthlyChart(QWidget):
         maximum = max(abs(value) for _, value in self.values) or 1
         zero_y = top + chart_height / 2
 
-        painter.setPen(QPen(QColor("#DCE2E8"), 1))
+        painter.setPen(QPen(QColor("#2A3850"), 1))
         for step in range(5):
             y = top + chart_height * step / 4
             painter.drawLine(int(left), int(y), int(left + chart_width), int(y))
-        painter.setPen(QPen(QColor("#9AA6B2"), 1, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(QColor("#51627D"), 1, Qt.PenStyle.DashLine))
         painter.drawLine(int(left), int(zero_y), int(left + chart_width), int(zero_y))
 
         count = len(self.values)
@@ -163,6 +163,7 @@ class DashboardPage(QWidget):
         layout = QVBoxLayout(content_widget)
         layout.setContentsMargins(28, 24, 28, 28)
         layout.setSpacing(14)
+        self.content_layout = layout
 
         title = QLabel("Visão geral da loja")
         title.setObjectName("section_title")
@@ -199,6 +200,8 @@ class DashboardPage(QWidget):
             ("8. Vendas", 6),
             ("9. Financeiro", 11),
         ]
+        self.onboarding_layout = onboarding_layout
+        self.onboarding_buttons = []
         for step_index, (step_text, page_index) in enumerate(onboarding_steps):
             step_button = QPushButton(step_text)
             step_button.setObjectName("dashboard_step_button")
@@ -208,6 +211,7 @@ class DashboardPage(QWidget):
                 step_button.clicked.connect(
                     lambda checked=False, index=page_index: self.on_navigate(index)
                 )
+            self.onboarding_buttons.append(step_button)
             onboarding_layout.addWidget(step_button, step_index // 3, step_index % 3)
         layout.addLayout(onboarding_layout)
 
@@ -217,6 +221,8 @@ class DashboardPage(QWidget):
 
         cards_layout = QGridLayout()
         cards_layout.setSpacing(12)
+        self.cards_layout = cards_layout
+        self.card_widgets = []
         indicators = [
             ("Materiais abaixo do mínimo", "low_stock_count", "0", 2,
              "Clique para abrir Materiais e conferir o que precisa ser reposto."),
@@ -246,6 +252,7 @@ class DashboardPage(QWidget):
                 name, value, page_index, description
             )
             self.value_labels[key] = value_label
+            self.card_widgets.append(card)
             cards_layout.addWidget(card, index // 3, index % 3)
         for column in range(3):
             cards_layout.setColumnStretch(column, 1)
@@ -253,6 +260,7 @@ class DashboardPage(QWidget):
 
         charts_layout = QGridLayout()
         charts_layout.setSpacing(14)
+        self.charts_layout = charts_layout
         self.monthly_chart = MonthlyChart()
         self.top_products_chart = BarChart(
             "Produtos mais vendidos (quantidade)"
@@ -265,6 +273,33 @@ class DashboardPage(QWidget):
         charts_layout.addWidget(self.low_stock_chart, 1, 0, 1, 2)
         layout.addLayout(charts_layout)
         layout.addStretch()
+        self._reflow_layouts()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._reflow_layouts()
+
+    def _reflow_layouts(self):
+        width = max(1, self.width())
+        self.content_layout.setContentsMargins(16 if width < 760 else 22 if width < 1050 else 28, 16 if width < 760 else 24, 16 if width < 760 else 22 if width < 1050 else 28, 20)
+        card_columns = 1 if width < 680 else 2 if width < 1080 else 3
+        while self.cards_layout.count():
+            self.cards_layout.takeAt(0)
+        for index, card in enumerate(self.card_widgets):
+            self.cards_layout.addWidget(card, index // card_columns, index % card_columns)
+        for column in range(3):
+            self.cards_layout.setColumnStretch(column, 1 if column < card_columns else 0)
+        step_columns = 1 if width < 600 else 2 if width < 920 else 3
+        while self.onboarding_layout.count():
+            self.onboarding_layout.takeAt(0)
+        for index, button in enumerate(self.onboarding_buttons):
+            self.onboarding_layout.addWidget(button, index // step_columns, index % step_columns)
+        chart_columns = 1 if width < 900 else 2
+        while self.charts_layout.count():
+            self.charts_layout.takeAt(0)
+        self.charts_layout.addWidget(self.monthly_chart, 0, 0)
+        self.charts_layout.addWidget(self.top_products_chart, 1 if chart_columns == 1 else 0, 0 if chart_columns == 1 else 1)
+        self.charts_layout.addWidget(self.low_stock_chart, 2 if chart_columns == 1 else 1, 0, 1, chart_columns)
 
     def _create_card(self, name, value, page_index, description):
         card = QPushButton()
@@ -275,8 +310,8 @@ class DashboardPage(QWidget):
         card.setAccessibleName(f"{name}. {description}")
         card.setStyleSheet(
             "QPushButton#dashboard_card { text-align: left; }"
-            "QPushButton#dashboard_card:hover { border: 1px solid #8FA8C0; }"
-            "QPushButton#dashboard_card:pressed { background: #F0F4F8; }"
+            "QPushButton#dashboard_card:hover { border: 1px solid #7C5CFF; }"
+            "QPushButton#dashboard_card:pressed { background: #1D2942; }"
         )
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(16, 14, 16, 14)
@@ -499,7 +534,7 @@ class DashboardPage(QWidget):
         )
         self.value_labels["low_stock_count"].setText(str(low_stock_total))
         self.value_labels["low_stock_count"].setStyleSheet(
-            "color: #B42318;" if low_stock else "color: #187443;"
+            "color: #FF6B7A;" if low_stock else "color: #45E0C8;"
         )
         self.value_labels["products_stock"].setText(str(product_stock["total"]))
         self.value_labels["productions"].setText(

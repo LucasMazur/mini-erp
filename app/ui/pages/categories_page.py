@@ -139,22 +139,23 @@ class CategoriesPage(QWidget):
         layout.addLayout(actions)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(4)
+        self.table.setColumnCount(5)
         self.table.setHorizontalHeaderLabels([
-            "Categoria", "Aplicação", "Cadastros vinculados", "Status"
+            "Código", "Categoria", "Aplicação", "Cadastros vinculados", "Status"
         ])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setColumnWidth(1, 150)
-        self.table.setColumnWidth(2, 190)
-        self.table.setColumnWidth(3, 120)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setColumnWidth(2, 150)
+        self.table.setColumnWidth(3, 190)
+        self.table.setColumnWidth(4, 120)
         self.table.itemSelectionChanged.connect(self._update_actions)
         self.table.cellDoubleClicked.connect(
             lambda row, column: self.edit_selected()
@@ -170,6 +171,7 @@ class CategoriesPage(QWidget):
 
         for row, category in enumerate(self.rows):
             values = [
+                category["code"] or "—",
                 category["name"],
                 category["kind_label"],
                 str(category["linked_items"]),
@@ -177,9 +179,9 @@ class CategoriesPage(QWidget):
             ]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                if column == 0:
+                if column == 1:
                     item.setData(Qt.ItemDataRole.UserRole, category["id"])
-                if column == 2:
+                if column == 3:
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignCenter
                     )

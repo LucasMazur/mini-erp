@@ -23,6 +23,12 @@ def test_db(tmp_path, monkeypatch):
 
     with get_test_connection() as connection:
         connection.executescript("""
+            CREATE TABLE code_sequences (
+                entity TEXT PRIMARY KEY,
+                prefix TEXT NOT NULL,
+                last_value INTEGER NOT NULL
+            );
+
             CREATE TABLE units (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -74,7 +80,7 @@ def test_create_material(test_db):
     material = material_service.get_material(material_id)
 
     assert material["name"] == "PLA"
-    assert material["code"] == "PLA001"
+    assert material["code"] == "MAT-000001"
     assert material["unit_symbol"] == "g"
     assert material["minimum_stock_quantity_milli"] == 200000
 
@@ -129,7 +135,7 @@ def test_update_material(test_db):
     material = material_service.get_material(material_id)
 
     assert material["name"] == "PLA Premium"
-    assert material["code"] == "PLA002"
+    assert material["code"] == "MAT-000001"
 
 
 def test_deactivate_material(test_db):

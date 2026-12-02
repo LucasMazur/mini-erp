@@ -358,12 +358,12 @@ class SellersPage(QWidget):
             actions.addWidget(button)
         actions.addStretch()
         layout.addLayout(actions)
-        self.table = QTableWidget(0, 5)
+        self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels([
-            "Loja parceira", "Comissão", "Produtos na loja", "A receber", "Situação"
+            "Código", "Loja parceira", "Comissão", "Produtos na loja", "A receber", "Situação"
         ])
         self.table.horizontalHeader().setSectionResizeMode(0, self.table.horizontalHeader().ResizeMode.Stretch)
-        for col in range(1, 5):
+        for col in range(1, 6):
             self.table.horizontalHeader().setSectionResizeMode(
                 col, self.table.horizontalHeader().ResizeMode.ResizeToContents
             )
@@ -417,6 +417,7 @@ class SellersPage(QWidget):
                 commission = f"{currency(seller['commission_value'])}/peça"
 
             values = [
+                seller["code"] or "—",
                 seller["name"],
                 commission,
                 str(seller["custody_quantity_milli"] // 1_000_000),
@@ -425,7 +426,7 @@ class SellersPage(QWidget):
             ]
             for column, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
-                if column == 0:
+                if column == 1:
                     cell.setData(Qt.ItemDataRole.UserRole, seller["id"])
                 self.table.setItem(row, column, cell)
         self._update_actions()

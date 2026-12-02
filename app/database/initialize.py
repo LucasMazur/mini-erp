@@ -770,6 +770,35 @@ def initialize_database() -> None:
             """,
             "CREATE INDEX idx_financial_entries_status_due ON financial_entries(status, due_date)",
         ],
+        19: [
+            """
+            CREATE TABLE projects (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                client_name TEXT,
+                project_type TEXT NOT NULL DEFAULT 'cliente'
+                    CHECK (project_type IN ('cliente', 'interno')),
+                responsible TEXT,
+                priority TEXT NOT NULL DEFAULT 'normal'
+                    CHECK (priority IN ('baixa', 'normal', 'alta', 'urgente')),
+                status TEXT NOT NULL DEFAULT 'entrada'
+                    CHECK (status IN ('entrada', 'briefing', 'viabilidade', 'planejamento', 'em_execucao', 'testes', 'entrega', 'concluido', 'cancelado')),
+                entry_date TEXT NOT NULL,
+                target_date TEXT,
+                objective TEXT,
+                client_need TEXT,
+                scope TEXT,
+                deliverables TEXT,
+                constraints TEXT,
+                notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            "CREATE INDEX idx_projects_status_priority_date ON projects(status, priority, target_date)",
+            "CREATE INDEX idx_projects_client ON projects(client_name)",
+        ],
     }
 
     with get_connection() as connection:

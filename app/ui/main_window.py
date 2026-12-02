@@ -50,6 +50,7 @@ class MainWindow(QMainWindow):
         self.sidebar_layout = None
         self.menu_sections = []
         self.brand_text_widget = None
+        self.brand_descriptor_widget = None
         self.tagline_widget = None
         self.footer_widget = None
         self._create_interface()
@@ -110,6 +111,7 @@ class MainWindow(QMainWindow):
         brand_text.addWidget(name)
         descriptor = QLabel("GESTÃO • ERP")
         descriptor.setObjectName("brand_erp")
+        self.brand_descriptor_widget = descriptor
         brand_text.addWidget(descriptor)
         brand.addLayout(brand_text)
         brand.addStretch()
@@ -234,6 +236,7 @@ class MainWindow(QMainWindow):
             8 if compact else 16, 16, 8 if compact else 16, 12
         )
         self.brand_text_widget.setVisible(not compact)
+        self.brand_descriptor_widget.setVisible(not compact)
         self.tagline_widget.setVisible(not compact)
         self.footer_widget.setVisible(not compact)
         for section in self.menu_sections:

@@ -136,8 +136,9 @@ class MonthlyChart(QWidget):
 
 
 class DashboardPage(QWidget):
-    def __init__(self):
+    def __init__(self, on_navigate=None):
         super().__init__()
+        self.on_navigate = on_navigate
         self.value_labels = {}
         self._create_interface()
         self.refresh_data()
@@ -171,35 +172,54 @@ class DashboardPage(QWidget):
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(subtitle)
 
+        priority_title = QLabel("O que precisa da sua atenção")
+        priority_title.setObjectName("page_subtitle")
+        layout.addWidget(priority_title)
+
         cards_layout = QGridLayout()
         cards_layout.setSpacing(12)
         indicators = [
-            ("Vendas do mês", "sales_month", "R$ 0,00"),
-            ("Faturamento acumulado", "sales_all_time", "R$ 0,00"),
-            ("Vendas realizadas (total)", "sales_count_all_time", "0"),
-            ("Compras do mês", "purchases_month", "R$ 0,00"),
-            ("Produções no mês", "productions", "0"),
-            ("Valor em estoque", "stock_value", "R$ 0,00"),
-            ("Produtos com estoque", "products_stock", "0"),
-            ("Materiais em atenção", "low_stock_count", "0"),
-            ("Saldo de caixa do mês", "financial", "R$ 0,00"),
-            ("Resultado operacional", "operating_result", "R$ 0,00"),
-            ("Margem bruta", "gross_margin", "R$ 0,00"),
+            ("Materiais abaixo do mínimo", "low_stock_count", "0", 2,
+             "Clique para abrir Materiais e conferir o que precisa ser reposto."),
+            ("Vendas neste mês", "sales_month", "R$ 0,00", 6,
+             "Total das vendas confirmadas neste mês. Clique para consultar as vendas."),
+            ("Resultado estimado do mês", "operating_result", "R$ 0,00", 9,
+             "Vendas menos custo dos produtos vendidos e despesas operacionais registradas."),
+            ("Saldo do mês", "financial", "R$ 0,00", 9,
+             "Entradas registradas menos saídas registradas no mês."),
+            ("Compras neste mês", "purchases_month", "R$ 0,00", 3,
+             "Valor das compras de materiais registradas neste mês."),
+            ("Valor do estoque", "stock_value", "R$ 0,00", 2,
+             "Valor contábil dos materiais e produtos registrados no estoque."),
+            ("Produções neste mês", "productions", "0", 5,
+             "Quantidade de lotes de produção registrados neste mês."),
+            ("Produtos com saldo", "products_stock", "0", 1,
+             "Produtos acabados que possuem quantidade disponível para venda."),
+            ("Faturamento acumulado", "sales_all_time", "R$ 0,00", 6,
+             "Soma das vendas não estornadas desde o início do uso do ERP."),
+            ("Vendas registradas", "sales_count_all_time", "0", 6,
+             "Número de vendas confirmadas e não estornadas."),
+            ("Margem bruta do mês", "gross_margin", "R$ 0,00", 9,
+             "Vendas do mês menos o custo dos produtos vendidos; também mostra o percentual."),
         ]
-        for index, (name, key, value) in enumerate(indicators):
-            card, value_label = self._create_card(name, value)
+        for index, (name, key, value, page_index, description) in enumerate(indicators):
+            card, value_label = self._create_card(
+                name, value, page_index, description
+            )
             self.value_labels[key] = value_label
-            cards_layout.addWidget(card, index // 4, index % 4)
+            cards_layout.addWidget(card, index // 3, index % 3)
+        for column in range(3):
+            cards_layout.setColumnStretch(column, 1)
         layout.addLayout(cards_layout)
 
         charts_layout = QGridLayout()
         charts_layout.setSpacing(14)
         self.monthly_chart = MonthlyChart()
         self.top_products_chart = BarChart(
-            "Produtos mais vendidos — histórico completo"
+            "Produtos mais vendidos (quantidade)"
         )
         self.low_stock_chart = BarChart(
-            "Materiais que precisam de atenção"
+            "Materiais abaixo do mínimo (quantidade a repor)"
         )
         charts_layout.addWidget(self.monthly_chart, 0, 0)
         charts_layout.addWidget(self.top_products_chart, 0, 1)
@@ -207,19 +227,39 @@ class DashboardPage(QWidget):
         layout.addLayout(charts_layout)
         layout.addStretch()
 
-    def _create_card(self, name, value):
-        card = QFrame()
+    def _create_card(self, name, value, page_index, description):
+        card = QPushButton()
         card.setObjectName("dashboard_card")
+        card.setCursor(Qt.CursorShape.PointingHandCursor)
+        card.setMinimumHeight(128)
+        card.setToolTip(description)
+        card.setAccessibleName(f"{name}. {description}")
+        card.setStyleSheet(
+            "QPushButton#dashboard_card { text-align: left; }"
+            "QPushButton#dashboard_card:hover { border: 1px solid #8FA8C0; }"
+            "QPushButton#dashboard_card:pressed { background: #F0F4F8; }"
+        )
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(16, 14, 16, 14)
         card_layout.setSpacing(7)
         name_label = QLabel(name)
         name_label.setObjectName("card_name")
+        name_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         value_label = QLabel(value)
         value_label.setObjectName("card_value")
         value_label.setWordWrap(True)
+        value_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        description_label = QLabel(description)
+        description_label.setObjectName("page_subtitle")
+        description_label.setWordWrap(True)
+        description_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         card_layout.addWidget(name_label)
         card_layout.addWidget(value_label)
+        card_layout.addWidget(description_label)
+        if self.on_navigate:
+            card.clicked.connect(
+                lambda checked=False, index=page_index: self.on_navigate(index)
+            )
         return card, value_label
 
     @staticmethod

@@ -36,6 +36,11 @@ class SupplierForm(QDialog):
         form = QFormLayout()
         form.setVerticalSpacing(12)
 
+        self.code_input = QLineEdit()
+        self.code_input.setReadOnly(True)
+        self.code_input.setPlaceholderText("Gerado automaticamente ao salvar")
+        form.addRow("Código", self.code_input)
+
         self.name_input = QLineEdit()
         self.name_input.setPlaceholderText("Nome ou razão social")
         form.addRow("Nome / Razão social *", self.name_input)
@@ -77,6 +82,7 @@ class SupplierForm(QDialog):
         layout.addLayout(buttons)
 
         if supplier:
+            self.code_input.setText(supplier.get("code") or "")
             self.name_input.setText(supplier["name"] or "")
             self.document_input.setText(supplier["document"] or "")
             self.phone_input.setText(supplier["phone"] or "")
@@ -166,20 +172,21 @@ class SuppliersPage(QWidget):
         layout.addLayout(actions)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(5)
+        self.table.setColumnCount(6)
         self.table.setHorizontalHeaderLabels([
-            "Fornecedor", "CPF / CNPJ", "Telefone", "E-mail", "Situação"
+            "Código", "Fornecedor", "CPF / CNPJ", "Telefone", "E-mail", "Situação"
         ])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, header.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(0, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, header.ResizeMode.Stretch)
         header.setSectionResizeMode(2, header.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(3, header.ResizeMode.Stretch)
-        header.setSectionResizeMode(4, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(4, header.ResizeMode.Stretch)
+        header.setSectionResizeMode(5, header.ResizeMode.ResizeToContents)
         self.table.itemSelectionChanged.connect(self._update_actions)
         self.table.cellDoubleClicked.connect(lambda row, col: self._edit_supplier())
         layout.addWidget(self.table)
@@ -192,6 +199,7 @@ class SuppliersPage(QWidget):
         self.table.setRowCount(len(self.rows))
         for row, supplier in enumerate(self.rows):
             values = [
+                supplier["code"] or "—",
                 supplier["name"],
                 supplier["document"] or "—",
                 supplier["phone"] or "—",
@@ -200,7 +208,7 @@ class SuppliersPage(QWidget):
             ]
             for column, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
-                if column == 0:
+                if column == 1:
                     item.setData(Qt.ItemDataRole.UserRole, supplier["id"])
                 self.table.setItem(row, column, item)
         self._update_actions()

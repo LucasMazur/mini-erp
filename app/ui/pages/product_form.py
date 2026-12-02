@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QFrame,
 )
 
-from app.ui.widgets.field_help import add_field_help
+from app.ui.widgets.field_help import add_field_help, create_help_button
 
 from app.database.connection import get_connection
 from app.services.image_storage import (
@@ -146,6 +146,19 @@ class ProductForm(QDialog):
         select_image_button = QPushButton("Selecionar imagem")
         select_image_button.clicked.connect(self._select_product_image)
         image_actions.addWidget(select_image_button)
+        image_actions.addWidget(
+            create_help_button(
+                self,
+                "Imagem do produto",
+                "A imagem ajuda a reconhecer o produto no cadastro.\n\n"
+                "Passo a passo:\n"
+                "1. Clique em Selecionar imagem.\n"
+                "2. Escolha uma foto clara do produto.\n"
+                "3. Confira a prévia e salve o cadastro.\n"
+                "A imagem é opcional e pode ser removida depois.",
+                self.windowTitle(),
+            )
+        )
 
         remove_image_button = QPushButton("Remover imagem")
         remove_image_button.clicked.connect(self._remove_product_image)
@@ -163,7 +176,20 @@ class ProductForm(QDialog):
         self.price_checkbox = QCheckBox(
             "Definir preço padrão para este produto"
         )
-        price_layout.addWidget(self.price_checkbox)
+        price_checkbox_row = QHBoxLayout()
+        price_checkbox_row.addWidget(self.price_checkbox)
+        price_checkbox_row.addWidget(
+            create_help_button(
+                self,
+                "Definir preço padrão",
+                "Marque esta opção se quiser guardar um preço sugerido para o produto. "
+                "Esse valor será carregado ao registrar uma venda, mas poderá ser "
+                "alterado naquela venda sem modificar o cadastro.",
+                self.windowTitle(),
+            )
+        )
+        price_checkbox_row.addStretch()
+        price_layout.addLayout(price_checkbox_row)
 
         self.price_input = QDoubleSpinBox()
         self.price_input.setDecimals(2)
@@ -172,7 +198,16 @@ class ProductForm(QDialog):
         self.price_input.setPrefix("R$ ")
         self.price_input.setMinimumHeight(38)
         self.price_input.setEnabled(False)
-        price_layout.addWidget(self.price_input)
+        price_input_row = QHBoxLayout()
+        price_input_row.addWidget(self.price_input, 1)
+        price_input_row.addWidget(
+            create_help_button(
+                self,
+                "Preço de venda",
+                form_title=self.windowTitle(),
+            )
+        )
+        price_layout.addLayout(price_input_row)
 
         self.price_hint = QLabel(
             "O preço poderá ser ajustado individualmente durante uma venda, "
@@ -193,7 +228,16 @@ class ProductForm(QDialog):
         )
         self.notes_input.setMinimumHeight(55)
         self.notes_input.setMaximumHeight(75)
-        notes_layout.addWidget(self.notes_input)
+        notes_row = QHBoxLayout()
+        notes_row.addWidget(self.notes_input, 1)
+        notes_row.addWidget(
+            create_help_button(
+                self,
+                "Observações",
+                form_title=self.windowTitle(),
+            )
+        )
+        notes_layout.addLayout(notes_row)
         layout.addWidget(notes_card)
         layout.addStretch()
 

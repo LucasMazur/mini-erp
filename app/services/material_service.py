@@ -161,6 +161,7 @@ def update_material(
         name,
         stock_unit_id,
         minimum_stock_quantity_milli,
+        target_stock_quantity_milli,
         category_id,
     )
 

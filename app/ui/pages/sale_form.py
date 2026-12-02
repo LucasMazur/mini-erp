@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.ui.widgets.field_help import add_field_help
+from app.ui.widgets.field_help import add_field_help, create_help_button
 
 from app.services.product_service import list_products
 from app.services.sales_service import PAYMENT_METHODS, create_sale
@@ -176,7 +176,16 @@ class SaleForm(QDialog):
         self.notes_input = QTextEdit()
         self.notes_input.setPlaceholderText("Ex.: pedido pelo Instagram...")
         self.notes_input.setMaximumHeight(65)
-        notes_layout.addWidget(self.notes_input)
+        notes_row = QHBoxLayout()
+        notes_row.addWidget(self.notes_input, 1)
+        notes_row.addWidget(
+            create_help_button(
+                self,
+                "Observações",
+                form_title=self.windowTitle(),
+            )
+        )
+        notes_layout.addLayout(notes_row)
         layout.addWidget(notes_card)
 
         buttons = QHBoxLayout()

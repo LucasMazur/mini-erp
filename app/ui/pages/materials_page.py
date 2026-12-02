@@ -19,6 +19,7 @@ from app.services.material_service import (
 from app.services.stock_service import get_stock_balance
 from app.ui.pages.material_form import MaterialForm
 from app.ui.pages.stock_history_dialog import StockHistoryDialog
+from app.ui.pages.stock_intelligence_dialog import StockIntelligenceDialog
 
 
 class MaterialsPage(QWidget):
@@ -57,6 +58,10 @@ class MaterialsPage(QWidget):
         self.new_button.setObjectName("primary_button")
         self.new_button.clicked.connect(self.open_new_material)
         toolbar.addWidget(self.new_button)
+
+        self.intelligence_button = QPushButton("Inteligência de estoque")
+        self.intelligence_button.clicked.connect(self.open_stock_intelligence)
+        toolbar.addWidget(self.intelligence_button)
 
         layout.addLayout(toolbar)
 
@@ -319,6 +324,10 @@ class MaterialsPage(QWidget):
         return f"{quantity:,.6f}".replace(",", "X").replace(
             ".", ","
         ).replace("X", ".")
+
+    def open_stock_intelligence(self):
+        dialog = StockIntelligenceDialog(self)
+        dialog.exec()
 
     def open_stock_history(self):
         material_id = self._get_selected_material_id()

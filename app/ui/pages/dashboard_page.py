@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.database.connection import get_connection
+from app.ui.pages.stock_intelligence_dialog import StockIntelligenceDialog
 
 
 class BarChart(QWidget):
@@ -174,6 +175,16 @@ class DashboardPage(QWidget):
         )
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(subtitle)
+
+        stock_shortcut_row = QHBoxLayout()
+        stock_shortcut_row.addStretch()
+        self.stock_intelligence_button = QPushButton("📦 Inteligência de estoque")
+        self.stock_intelligence_button.setObjectName("primary_button")
+        self.stock_intelligence_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stock_intelligence_button.setMinimumHeight(38)
+        self.stock_intelligence_button.clicked.connect(self.open_stock_intelligence)
+        stock_shortcut_row.addWidget(self.stock_intelligence_button)
+        layout.addLayout(stock_shortcut_row)
 
         onboarding_title = QLabel("Primeiros passos")
         onboarding_title.setObjectName("page_subtitle")
@@ -343,6 +354,10 @@ class DashboardPage(QWidget):
         return f"R$ {cents / 100:,.2f}".replace(",", "X").replace(
             ".", ","
         ).replace("X", ".")
+
+    def open_stock_intelligence(self):
+        dialog = StockIntelligenceDialog(self)
+        dialog.exec()
 
     def refresh_data(self):
         with get_connection() as connection:

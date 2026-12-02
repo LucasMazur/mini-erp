@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.product_service import list_products
 from app.services.recipe_service import get_recipe, list_product_recipes
 from app.services.production_service import (
@@ -76,8 +78,8 @@ class ProductionForm(QDialog):
         self.quantity_spin.setValue(1)
         self.quantity_spin.valueChanged.connect(self._refresh_preview)
         form.addRow("Quantidade a produzir:", self.quantity_spin)
+        add_field_help(form, self.windowTitle())
         layout.addLayout(form)
-
         materials_title = QLabel("Consumo previsto e disponibilidade")
         materials_title.setObjectName("page_subtitle")
         layout.addWidget(materials_title)

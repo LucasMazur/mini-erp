@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
+    QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -23,6 +24,7 @@ from app.services.financial_service import (
     list_transactions,
 )
 from app.services.sales_service import get_sales_report
+from app.services.product_profitability_service import get_product_profitability
 from app.services.purchase_service import list_purchases
 from app.database.connection import get_connection
 from app.ui.pages.financial_transaction_dialog import FinancialTransactionDialog
@@ -150,6 +152,7 @@ class ReportsPage(QWidget):
         layout.addWidget(self.tabs, 1)
         self._create_financial_tab()
         self._create_sales_tab()
+        self._create_profitability_tab()
         self._create_purchases_tab()
         self._create_production_tab()
         self._create_stock_tab()
@@ -285,6 +288,106 @@ class ReportsPage(QWidget):
         layout.addWidget(self.sales_status)
         self.tabs.addTab(tab, "Vendas")
 
+
+    def _create_profitability_tab(self):
+        tab = QWidget()
+        outer_layout = QVBoxLayout(tab)
+        outer_layout.setContentsMargins(8, 12, 8, 8)
+        outer_layout.setSpacing(12)
+
+        intro = QLabel(
+            "Compare o preço de venda com o custo estimado dos materiais "
+            "da receita padrão finalizada. O cálculo não inclui mão de obra, "
+            "embalagem, taxas, impostos ou despesas gerais, a menos que esses "
+            "custos estejam cadastrados como materiais da receita."
+        )
+        intro.setObjectName("page_subtitle")
+        intro.setWordWrap(True)
+        outer_layout.addWidget(intro)
+
+        controls = QHBoxLayout()
+        controls.addWidget(QLabel("Margem desejada para simular preço:"))
+        self.profitability_target_margin = QDoubleSpinBox()
+        self.profitability_target_margin.setRange(0, 95)
+        self.profitability_target_margin.setDecimals(1)
+        self.profitability_target_margin.setSuffix("%")
+        self.profitability_target_margin.setValue(40)
+        self.profitability_target_margin.setSingleStep(5)
+        self.profitability_target_margin.valueChanged.connect(
+            self._refresh_profitability
+        )
+        controls.addWidget(self.profitability_target_margin)
+
+        refresh_button = QPushButton("Atualizar rentabilidade")
+        refresh_button.clicked.connect(self._refresh_profitability)
+        controls.addWidget(refresh_button)
+        controls.addStretch()
+        outer_layout.addLayout(controls)
+
+        self.profitability_table = self._create_table(
+            [
+                "Produto",
+                "Receita padrão",
+                "Custo estimado",
+                "Preço atual",
+                "Lucro bruto/un.",
+                "Margem bruta",
+                "Preço sugerido",
+                "Situação",
+            ],
+            stretch_column=0,
+        )
+        self._add_table_filter(
+            outer_layout,
+            self.profitability_table,
+            "profitability_table",
+            "Filtrar por produto, receita ou situação...",
+        )
+        outer_layout.addWidget(self.profitability_table, 1)
+
+        note = QLabel(
+            "Preço sugerido = custo estimado dividido por (1 − margem desejada). "
+            "Use como referência e revise os demais custos antes de definir o preço."
+        )
+        note.setObjectName("page_subtitle")
+        note.setWordWrap(True)
+        outer_layout.addWidget(note)
+        self.tabs.addTab(tab, "Rentabilidade")
+
+    def _refresh_profitability(self, *args):
+        target_margin = self.profitability_target_margin.value()
+        rows = get_product_profitability(target_margin)
+        self.profitability_table.setRowCount(len(rows))
+
+        for row_index, product in enumerate(rows):
+            margin = product["margin_percent"]
+            values = [
+                product["product_name"],
+                product["recipe_name"] or "—",
+                self._currency(product["material_cost_cents"]),
+                self._currency(product["sale_price_cents"]),
+                self._currency(product["gross_profit_cents"]),
+                f"{margin:.1f}%" if margin is not None else "—",
+                (
+                    self._currency(product["recommended_price_cents"])
+                    if product["recommended_price_cents"] > 0
+                    else "—"
+                ),
+                product["status"],
+            ]
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if column in (2, 3, 4, 6):
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight
+                        | Qt.AlignmentFlag.AlignVCenter
+                    )
+                if column == 0:
+                    item.setData(
+                        Qt.ItemDataRole.UserRole,
+                        product["product_id"],
+                    )
+                self.profitability_table.setItem(row_index, column, item)
 
     def _create_sellers_report_tab(self):
         tab = QWidget()
@@ -992,6 +1095,7 @@ class ReportsPage(QWidget):
 
         self._refresh_financial(start_date, end_date)
         self._refresh_sales(start_date, end_date)
+        self._refresh_profitability()
         self._refresh_purchases(start_date, end_date)
         self._refresh_production(start_date, end_date)
         self._refresh_stock()
@@ -1010,6 +1114,7 @@ class ReportsPage(QWidget):
         self.category_table.setRowCount(0)
         self.transactions_table.setRowCount(0)
         self.products_table.setRowCount(0)
+        self.profitability_table.setRowCount(0)
         self.payment_table.setRowCount(0)
         self.purchase_supplier_table.setRowCount(0)
         self.purchase_material_table.setRowCount(0)

@@ -123,3 +123,30 @@ def test_consumption_excludes_reversed_production_movements(test_db):
     assert result["consumption_30d_milli"] == 25000
     assert result["consumption_60d_milli"] == 25000
     assert result["consumption_90d_milli"] == 25000
+
+
+def test_prioritizes_materials_below_minimum(test_db):
+    with test_db() as connection:
+        connection.execute("""
+            INSERT INTO materials (
+                id, code, name, stock_unit_id,
+                minimum_stock_quantity_milli,
+                target_stock_quantity_milli
+            ) VALUES (2, 'PLA002', 'Material normal', 1, 500000, 2000000)
+        """)
+        connection.execute("""
+            INSERT INTO stock_movements (
+                material_id, movement_type, quantity_milli,
+                value_cents, occurred_at
+            ) VALUES (1, 'purchase', 300000, 3000, '2026-11-25'),
+                     (2, 'purchase', 1000000, 10000, '2026-11-25')
+        """)
+
+    result = stock_intelligence_service.get_stock_intelligence(
+        date(2026, 12, 1)
+    )
+
+    assert [material["name"] for material in result] == [
+        "PLA",
+        "Material normal",
+    ]

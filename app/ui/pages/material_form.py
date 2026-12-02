@@ -58,7 +58,8 @@ class MaterialForm(QDialog):
         form.addRow("Nome *", self.name_input)
 
         self.code_input = QLineEdit()
-        self.code_input.setPlaceholderText("Ex.: MAT001")
+        self.code_input.setReadOnly(True)
+        self.code_input.setPlaceholderText("Gerado automaticamente ao salvar")
         form.addRow("Código", self.code_input)
 
         self.category_combo = QComboBox()
@@ -211,7 +212,6 @@ class MaterialForm(QDialog):
                 update_material(
                     material_id=self.material["id"],
                     name=name,
-                    code=self.code_input.text(),
                     category_id=self.category_combo.currentData(),
                     stock_unit_id=self.unit_combo.currentData(),
                     minimum_stock_quantity_milli=minimum_stock,
@@ -224,7 +224,6 @@ class MaterialForm(QDialog):
             else:
                 create_material(
                     name=name,
-                    code=self.code_input.text(),
                     category_id=self.category_combo.currentData(),
                     stock_unit_id=self.unit_combo.currentData(),
                     minimum_stock_quantity_milli=minimum_stock,

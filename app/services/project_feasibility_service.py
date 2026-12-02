@@ -1,0 +1,119 @@
+from app.database.connection import get_connection
+
+
+def calculate_feasibility(values: dict) -> dict:
+    """Calcula custo único do projeto e custo unitário com rateio."""
+    hours_milli = max(0, int(values.get("labor_hours_milli", 0)))
+    hourly_rate_cents = max(0, int(values.get("hourly_rate_cents", 0)))
+    labor_cost = (hours_milli * hourly_rate_cents + 500) // 1000
+
+    base_project_cost = (
+        labor_cost
+        + max(0, int(values.get("project_materials_cents", 0)))
+        + max(0, int(values.get("prototype_cost_cents", 0)))
+        + max(0, int(values.get("outsourced_cost_cents", 0)))
+        + max(0, int(values.get("other_project_cost_cents", 0)))
+    )
+    contingency_bps = max(0, int(values.get("contingency_basis_points", 0)))
+    contingency_cost = (base_project_cost * contingency_bps + 5000) // 10000
+    project_total = base_project_cost + contingency_cost
+
+    quantity_milli = int(values.get("planned_quantity_milli", 1000))
+    if quantity_milli <= 0:
+        raise ValueError("A quantidade planejada deve ser maior que zero.")
+
+    project_cost_per_unit = (
+        project_total * 1000 + quantity_milli // 2
+    ) // quantity_milli
+    manufacturing_unit_cost = max(
+        0, int(values.get("manufacturing_unit_cost_cents", 0))
+    )
+    fully_loaded_unit_cost = manufacturing_unit_cost + project_cost_per_unit
+    sale_price = max(0, int(values.get("expected_sale_price_cents", 0)))
+    unit_profit = sale_price - fully_loaded_unit_cost
+    margin_bps = (
+        (unit_profit * 10000 + (sale_price // 2 if unit_profit >= 0 else -(sale_price // 2)))
+        // sale_price
+        if sale_price > 0
+        else None
+    )
+
+    result = dict(values)
+    result.update({
+        "labor_cost_cents": labor_cost,
+        "base_project_cost_cents": base_project_cost,
+        "contingency_cost_cents": contingency_cost,
+        "estimated_project_cost_cents": project_total,
+        "project_cost_per_unit_cents": project_cost_per_unit,
+        "fully_loaded_unit_cost_cents": fully_loaded_unit_cost,
+        "estimated_unit_profit_cents": unit_profit,
+        "gross_margin_basis_points": margin_bps,
+    })
+    return result
+
+
+def get_project_feasibility(project_id: int) -> dict | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM project_feasibility WHERE project_id = ?",
+            (project_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def save_project_feasibility(project_id: int, **values) -> dict:
+    calculated = calculate_feasibility(values)
+    with get_connection() as connection:
+        exists = connection.execute(
+            "SELECT id FROM projects WHERE id = ?", (project_id,)
+        ).fetchone()
+        if exists is None:
+            raise ValueError("Projeto não encontrado.")
+
+        connection.execute(
+            """INSERT INTO project_feasibility (
+                project_id, labor_hours_milli, hourly_rate_cents,
+                project_materials_cents, prototype_cost_cents,
+                outsourced_cost_cents, other_project_cost_cents,
+                contingency_basis_points, manufacturing_unit_cost_cents,
+                planned_quantity_milli, expected_sale_price_cents,
+                estimated_project_cost_cents, fully_loaded_unit_cost_cents,
+                estimated_unit_profit_cents, gross_margin_basis_points, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(project_id) DO UPDATE SET
+                labor_hours_milli=excluded.labor_hours_milli,
+                hourly_rate_cents=excluded.hourly_rate_cents,
+                project_materials_cents=excluded.project_materials_cents,
+                prototype_cost_cents=excluded.prototype_cost_cents,
+                outsourced_cost_cents=excluded.outsourced_cost_cents,
+                other_project_cost_cents=excluded.other_project_cost_cents,
+                contingency_basis_points=excluded.contingency_basis_points,
+                manufacturing_unit_cost_cents=excluded.manufacturing_unit_cost_cents,
+                planned_quantity_milli=excluded.planned_quantity_milli,
+                expected_sale_price_cents=excluded.expected_sale_price_cents,
+                estimated_project_cost_cents=excluded.estimated_project_cost_cents,
+                fully_loaded_unit_cost_cents=excluded.fully_loaded_unit_cost_cents,
+                estimated_unit_profit_cents=excluded.estimated_unit_profit_cents,
+                gross_margin_basis_points=excluded.gross_margin_basis_points,
+                notes=excluded.notes,
+                updated_at=CURRENT_TIMESTAMP""",
+            (
+                project_id,
+                int(values.get("labor_hours_milli", 0)),
+                int(values.get("hourly_rate_cents", 0)),
+                int(values.get("project_materials_cents", 0)),
+                int(values.get("prototype_cost_cents", 0)),
+                int(values.get("outsourced_cost_cents", 0)),
+                int(values.get("other_project_cost_cents", 0)),
+                int(values.get("contingency_basis_points", 0)),
+                int(values.get("manufacturing_unit_cost_cents", 0)),
+                int(values.get("planned_quantity_milli", 1000)),
+                int(values.get("expected_sale_price_cents", 0)),
+                calculated["estimated_project_cost_cents"],
+                calculated["fully_loaded_unit_cost_cents"],
+                calculated["estimated_unit_profit_cents"],
+                calculated["gross_margin_basis_points"],
+                values.get("notes") or None,
+            ),
+        )
+    return calculated

@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.financial_service import create_transaction
 from app.services.sales_service import PAYMENT_METHODS
 
@@ -94,8 +96,9 @@ class FinancialTransactionDialog(QDialog):
         self.payment_combo.addItems(sorted(PAYMENT_METHODS))
         form.addRow("Forma de pagamento", self.payment_combo)
 
-        layout.addLayout(form)
+        add_field_help(form, self.windowTitle())
 
+        layout.addLayout(form)
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel_button = QPushButton("Cancelar")

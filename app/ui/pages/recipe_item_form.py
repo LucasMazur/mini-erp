@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.material_service import list_materials
 from app.services.recipe_service import (
     add_recipe_item,
@@ -48,8 +50,9 @@ class RecipeItemForm(QDialog):
         self.unit_combo = QComboBox()
         form.addRow("Unidade:", self.unit_combo)
 
-        layout.addLayout(form)
+        add_field_help(form, self.windowTitle())
 
+        layout.addLayout(form)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save
             | QDialogButtonBox.StandardButton.Cancel

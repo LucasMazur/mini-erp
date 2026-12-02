@@ -169,7 +169,7 @@ class DashboardPage(QWidget):
         layout.addWidget(title)
 
         subtitle = QLabel(
-            "Veja o que está acontecendo na loja e acesse os detalhes clicando nos indicadores."
+            "Veja o que está acontecendo na loja. Clique nos indicadores para abrir os detalhes."
         )
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(subtitle)
@@ -223,12 +223,12 @@ class DashboardPage(QWidget):
              "Total das vendas confirmadas neste mês. Clique para consultar as vendas."),
             ("Resultado estimado do mês", "operating_result", "R$ 0,00", 9,
              "Vendas menos custo dos produtos vendidos e despesas operacionais registradas."),
-            ("Saldo do mês", "financial", "R$ 0,00", 9,
-             "Entradas registradas menos saídas registradas no mês."),
+            ("Movimento líquido do mês", "financial", "R$ 0,00", 9,
+             "Entradas menos saídas registradas neste mês; não representa o saldo bancário atual."),
             ("Compras neste mês", "purchases_month", "R$ 0,00", 3,
              "Valor das compras de materiais registradas neste mês."),
-            ("Valor do estoque", "stock_value", "R$ 0,00", 2,
-             "Valor contábil dos materiais e produtos registrados no estoque."),
+            ("Valor estimado do estoque", "stock_value", "R$ 0,00", 2,
+             "Valor calculado a partir das movimentações registradas no estoque."),
             ("Produções neste mês", "productions", "0", 5,
              "Quantidade de lotes de produção registrados neste mês."),
             ("Produtos com saldo", "products_stock", "0", 1,

@@ -45,7 +45,7 @@ class FinancialControlPage(QWidget):
             "4. Clique em 'Marcar como recebido/pago' e escolha a forma de pagamento.\n"
             "5. A baixa gera o lançamento no fluxo de caixa e nos relatórios. "
             "Pendências não entram no caixa realizado.\n"
-            "6. 'Cancelar pendência' cancela apenas lançamentos ainda não baixados."
+            "6. 'Cancelar pendência' cancela apenas lançamentos ainda não baixados.\nAtenção: compras já registradas em Compras e vendas já registradas em Vendas geram movimentações financeiras automaticamente. Não cadastre a mesma operação novamente aqui, para evitar duplicidade."
         )
         tutorial.setWordWrap(True)
         tutorial.setObjectName("page_subtitle")

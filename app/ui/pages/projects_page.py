@@ -2,11 +2,14 @@ from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit,
-    QVBoxLayout, QWidget, QDateEdit, QTabWidget,
+    QVBoxLayout, QWidget, QDateEdit, QTabWidget, QDoubleSpinBox,
 )
 from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
     PROJECT_STATUSES, PROJECT_PRIORITIES,
+)
+from app.services.project_feasibility_service import (
+    calculate_feasibility, get_project_feasibility, save_project_feasibility,
 )
 
 STATUS_LABELS = {
@@ -98,6 +101,56 @@ class ProjectForm(QDialog):
         brief_form.addRow("Observações", self.notes)
         tabs.addTab(brief, "Briefing")
 
+        feasibility = QWidget()
+        feasibility_form = QFormLayout(feasibility)
+        self.estimate_hours = QDoubleSpinBox()
+        self.estimate_hours.setRange(0, 999999)
+        self.estimate_hours.setDecimals(2)
+        self.estimate_hours.setSingleStep(0.5)
+        feasibility_form.addRow("Horas de desenvolvimento", self.estimate_hours)
+        self.hourly_rate = self._money_spin()
+        feasibility_form.addRow("Valor da hora de trabalho", self.hourly_rate)
+        self.project_materials = self._money_spin()
+        feasibility_form.addRow("Materiais do projeto", self.project_materials)
+        self.prototype_cost = self._money_spin()
+        feasibility_form.addRow("Protótipos e testes iniciais", self.prototype_cost)
+        self.outsourced_cost = self._money_spin()
+        feasibility_form.addRow("Serviços terceirizados", self.outsourced_cost)
+        self.other_project_cost = self._money_spin()
+        feasibility_form.addRow("Outros custos do projeto", self.other_project_cost)
+        self.contingency = QDoubleSpinBox()
+        self.contingency.setRange(0, 100)
+        self.contingency.setDecimals(1)
+        self.contingency.setSuffix(" %")
+        self.contingency.setSingleStep(1)
+        feasibility_form.addRow("Reserva de contingência", self.contingency)
+        self.manufacturing_unit_cost = self._money_spin()
+        feasibility_form.addRow("Custo de fabricação por unidade", self.manufacturing_unit_cost)
+        self.planned_quantity = QDoubleSpinBox()
+        self.planned_quantity.setRange(0.001, 999999)
+        self.planned_quantity.setDecimals(3)
+        self.planned_quantity.setValue(1)
+        feasibility_form.addRow("Quantidade prevista para rateio", self.planned_quantity)
+        self.sale_price = self._money_spin()
+        feasibility_form.addRow("Preço de venda previsto por unidade", self.sale_price)
+        self.feasibility_notes = QTextEdit()
+        self.feasibility_notes.setPlaceholderText("Premissas, riscos de custo e observações da viabilidade")
+        self.feasibility_notes.setMinimumHeight(65)
+        feasibility_form.addRow("Premissas / observações", self.feasibility_notes)
+        self.feasibility_summary = QLabel()
+        self.feasibility_summary.setObjectName("page_subtitle")
+        self.feasibility_summary.setWordWrap(True)
+        feasibility_form.addRow("Resumo calculado", self.feasibility_summary)
+        tabs.addTab(feasibility, "Viabilidade")
+        for spin in (
+            self.estimate_hours, self.hourly_rate, self.project_materials,
+            self.prototype_cost, self.outsourced_cost, self.other_project_cost,
+            self.contingency, self.manufacturing_unit_cost,
+            self.planned_quantity, self.sale_price,
+        ):
+            spin.valueChanged.connect(self._update_feasibility_summary)
+        self._update_feasibility_summary()
+
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = QPushButton("Cancelar")
@@ -110,6 +163,66 @@ class ProjectForm(QDialog):
         layout.addLayout(buttons)
         if project:
             self._load(project)
+
+    @staticmethod
+    def _money_spin():
+        spin = QDoubleSpinBox()
+        spin.setRange(0, 99999999.99)
+        spin.setDecimals(2)
+        spin.setPrefix("R$ ")
+        spin.setGroupSeparatorShown(True)
+        spin.setSingleStep(10)
+        return spin
+
+    @staticmethod
+    def _format_brl(cents):
+        value = cents / 100
+        return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def _feasibility_values(self):
+        return {
+            "labor_hours_milli": round(self.estimate_hours.value() * 1000),
+            "hourly_rate_cents": round(self.hourly_rate.value() * 100),
+            "project_materials_cents": round(self.project_materials.value() * 100),
+            "prototype_cost_cents": round(self.prototype_cost.value() * 100),
+            "outsourced_cost_cents": round(self.outsourced_cost.value() * 100),
+            "other_project_cost_cents": round(self.other_project_cost.value() * 100),
+            "contingency_basis_points": round(self.contingency.value() * 100),
+            "manufacturing_unit_cost_cents": round(self.manufacturing_unit_cost.value() * 100),
+            "planned_quantity_milli": round(self.planned_quantity.value() * 1000),
+            "expected_sale_price_cents": round(self.sale_price.value() * 100),
+            "notes": self.feasibility_notes.toPlainText().strip() or None,
+        }
+
+    def _has_feasibility_input(self):
+        values = self._feasibility_values()
+        return any(values[key] for key in (
+            "labor_hours_milli", "hourly_rate_cents", "project_materials_cents",
+            "prototype_cost_cents", "outsourced_cost_cents",
+            "other_project_cost_cents", "contingency_basis_points",
+            "manufacturing_unit_cost_cents", "expected_sale_price_cents",
+        )) or bool(values["notes"])
+
+    def _update_feasibility_summary(self, *_):
+        values = self._feasibility_values()
+        try:
+            result = calculate_feasibility(values)
+        except ValueError:
+            self.feasibility_summary.setText("Informe uma quantidade prevista válida.")
+            return
+        project_cost = self._format_brl(result["estimated_project_cost_cents"])
+        unit_cost = self._format_brl(result["fully_loaded_unit_cost_cents"])
+        unit_profit = self._format_brl(result["estimated_unit_profit_cents"])
+        if result["gross_margin_basis_points"] is None:
+            margin = "—"
+        else:
+            margin = f'{result["gross_margin_basis_points"] / 100:.1f}%'
+        self.feasibility_summary.setText(
+            f"Custo estimado do projeto (único): {project_cost}\\n"
+            f"Custo completo estimado por unidade: {unit_cost}\\n"
+            f"Resultado estimado por unidade: {unit_profit}\\n"
+            f"Margem bruta estimada: {margin}"
+        )
 
     def _load(self, p):
         self.code.setText(p.get("code") or "")
@@ -126,6 +239,20 @@ class ProjectForm(QDialog):
             (self.scope,"scope"),(self.deliverables,"deliverables"),
             (self.constraints,"constraints"),(self.notes,"notes")):
             widget.setPlainText(p.get(key) or "")
+        estimate = get_project_feasibility(p["id"])
+        if estimate:
+            self.estimate_hours.setValue(estimate["labor_hours_milli"] / 1000)
+            self.hourly_rate.setValue(estimate["hourly_rate_cents"] / 100)
+            self.project_materials.setValue(estimate["project_materials_cents"] / 100)
+            self.prototype_cost.setValue(estimate["prototype_cost_cents"] / 100)
+            self.outsourced_cost.setValue(estimate["outsourced_cost_cents"] / 100)
+            self.other_project_cost.setValue(estimate["other_project_cost_cents"] / 100)
+            self.contingency.setValue(estimate["contingency_basis_points"] / 100)
+            self.manufacturing_unit_cost.setValue(estimate["manufacturing_unit_cost_cents"] / 100)
+            self.planned_quantity.setValue(estimate["planned_quantity_milli"] / 1000)
+            self.sale_price.setValue(estimate["expected_sale_price_cents"] / 100)
+            self.feasibility_notes.setPlainText(estimate.get("notes") or "")
+        self._update_feasibility_summary()
 
     def _save(self):
         if not self.name.text().strip():
@@ -151,9 +278,12 @@ class ProjectForm(QDialog):
         }
         try:
             if self.project:
-                update_project(self.project["id"], **values)
+                project_id = self.project["id"]
+                update_project(project_id, **values)
             else:
-                create_project(**values)
+                project_id = create_project(**values)
+            if self._has_feasibility_input():
+                save_project_feasibility(project_id, **self._feasibility_values())
         except (ValueError, KeyError) as error:
             QMessageBox.warning(self, "Não foi possível salvar", str(error))
             return

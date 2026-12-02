@@ -1,5 +1,4 @@
-
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -23,126 +22,178 @@ from app.ui.pages.suppliers_page import SuppliersPage
 from app.ui.pages.sellers_page import SellersPage
 from app.ui.pages.reports_page import ReportsPage
 
+
 class MainWindow(QMainWindow):
+    PAGE_INFO = {
+        0: ("Visão geral", "Acompanhe os números mais importantes do seu negócio."),
+        1: ("Produtos", "Cadastre e organize seus produtos acabados."),
+        2: ("Materiais", "Gerencie matérias-primas e níveis de estoque."),
+        3: ("Compras", "Registre entradas e acompanhe seus fornecedores."),
+        4: ("Receitas", "Defina os materiais necessários para cada produto."),
+        5: ("Produção", "Transforme materiais em produtos prontos para venda."),
+        6: ("Vendas", "Registre vendas e acompanhe suas movimentações."),
+        7: ("Categorias", "Organize produtos e materiais por categoria."),
+        8: ("Fornecedores", "Mantenha os dados dos seus fornecedores."),
+        9: ("Relatórios", "Analise resultados e consulte seu histórico."),
+        10: ("Vendedores", "Acompanhe consignações, vendas e repasses."),
+    }
+
     def __init__(self):
         super().__init__()
-
         self.setWindowTitle("MAZURON ERP")
-        self.resize(1200, 750)
-        self.setMinimumSize(950, 600)
-
+        self.resize(1360, 850)
+        self.setMinimumSize(1024, 680)
         self.menu_buttons = {}
-
         self._create_interface()
 
     def _create_interface(self):
         central_widget = QWidget()
+        central_widget.setObjectName("app_shell")
         self.setCentralWidget(central_widget)
 
         main_layout = QHBoxLayout(central_widget)
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        sidebar = self._create_sidebar()
-        main_layout.addWidget(sidebar)
+        main_layout.addWidget(self._create_sidebar())
+
+        content_area = QWidget()
+        content_area.setObjectName("content_area")
+        content_layout = QVBoxLayout(content_area)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        content_layout.addWidget(self._create_topbar())
 
         self.pages = QStackedWidget()
-        self.pages.addWidget(DashboardPage())
-        self.pages.addWidget(ProductsPage())
-        self.pages.addWidget(MaterialsPage())
-        self.pages.addWidget(PurchasesPage())
-        self.pages.addWidget(RecipesPage())
-        self.pages.addWidget(ProductionsPage())
-        self.pages.addWidget(SalesPage())
-        self.pages.addWidget(CategoriesPage())
-        self.pages.addWidget(SuppliersPage())
-        self.pages.addWidget(ReportsPage())
-        self.pages.addWidget(SellersPage())
+        self.pages.setObjectName("page_stack")
+        for page in (
+            DashboardPage(), ProductsPage(), MaterialsPage(), PurchasesPage(),
+            RecipesPage(), ProductionsPage(), SalesPage(), CategoriesPage(),
+            SuppliersPage(), ReportsPage(), SellersPage(),
+        ):
+            self.pages.addWidget(page)
 
-        main_layout.addWidget(self.pages)
-
+        content_layout.addWidget(self.pages, 1)
+        main_layout.addWidget(content_area, 1)
         self._navigate_to(0)
 
     def _create_sidebar(self):
         sidebar = QFrame()
-        sidebar.setFixedWidth(245)
+        sidebar.setFixedWidth(238)
         sidebar.setObjectName("sidebar")
-
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(20, 28, 20, 20)
-        layout.setSpacing(9)
+        layout.setContentsMargins(18, 24, 18, 18)
+        layout.setSpacing(7)
 
-        # Identidade da marca
-        brand_layout = QHBoxLayout()
-        brand_layout.setSpacing(12)
+        brand = QHBoxLayout()
+        brand.setSpacing(11)
+        mark = QLabel("M")
+        mark.setObjectName("brand_mark")
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand.addWidget(mark)
 
-        brand_mark = QLabel("M")
-        brand_mark.setObjectName("brand_mark")
-        brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        brand_layout.addWidget(brand_mark)
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(1)
+        name = QLabel("MAZURON")
+        name.setObjectName("brand_name")
+        brand_text.addWidget(name)
+        descriptor = QLabel("GESTÃO • ERP")
+        descriptor.setObjectName("brand_erp")
+        brand_text.addWidget(descriptor)
+        brand.addLayout(brand_text)
+        brand.addStretch()
+        layout.addLayout(brand)
 
-        brand_text_layout = QVBoxLayout()
-        brand_text_layout.setSpacing(0)
-
-        brand_name = QLabel("MAZURON")
-        brand_name.setObjectName("brand_name")
-        brand_text_layout.addWidget(brand_name)
-
-        brand_erp = QLabel("E R P")
-        brand_erp.setObjectName("brand_erp")
-        brand_text_layout.addWidget(brand_erp)
-
-        brand_layout.addLayout(brand_text_layout)
-        brand_layout.addStretch()
-
-        layout.addLayout(brand_layout)
-
-        tagline = QLabel("Mais controle para o seu negócio.")
+        tagline = QLabel("Controle simples. Decisões melhores.")
         tagline.setObjectName("brand_tagline")
         tagline.setWordWrap(True)
         layout.addWidget(tagline)
+        layout.addSpacing(22)
 
-        layout.addSpacing(28)
+        self._add_menu_section(layout, "INÍCIO", [("⌂", "Visão geral", 0)])
+        self._add_menu_section(
+            layout, "OPERAÇÃO",
+            [("▦", "Produtos", 1), ("◫", "Materiais", 2),
+             ("↙", "Compras", 3), ("◇", "Receitas", 4),
+             ("⚙", "Produção", 5), ("↗", "Vendas", 6)]
+        )
+        self._add_menu_section(
+            layout, "GESTÃO",
+            [("▤", "Categorias", 7), ("♧", "Fornecedores", 8),
+             ("▥", "Relatórios", 9), ("♙", "Vendedores", 10)]
+        )
 
-        menu_items = [
-            ("Visão geral", 0),
-            ("Produtos", 1),
-            ("Materiais", 2),
-            ("Compras", 3),
-            ("Receitas", 4),
-            ("Produção", 5),
-            ("Vendas", 6),
-            ("Categorias", 7),
-            ("Fornecedores", 8),
-            ("Relatórios", 9),
-            ("Vendedores", 10),
-        ]
+        layout.addStretch()
+        footer = QFrame()
+        footer.setObjectName("sidebar_footer_card")
+        footer_layout = QVBoxLayout(footer)
+        footer_layout.setContentsMargins(12, 11, 12, 11)
+        footer_layout.setSpacing(3)
+        footer_title = QLabel("MAZURON ERP")
+        footer_title.setObjectName("sidebar_footer_title")
+        footer_layout.addWidget(footer_title)
+        footer_text = QLabel("Modo local • Seus dados no dispositivo")
+        footer_text.setObjectName("sidebar_footer")
+        footer_text.setWordWrap(True)
+        footer_layout.addWidget(footer_text)
+        layout.addWidget(footer)
+        return sidebar
 
-        for item, page_index in menu_items:
-            button = QPushButton(item)
+    def _add_menu_section(self, layout, title, items):
+        section = QLabel(title)
+        section.setObjectName("menu_section")
+        layout.addWidget(section)
+        for symbol, label, page_index in items:
+            button = QPushButton(f"{symbol}    {label}")
             button.setObjectName("menu_button")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
-
-            if page_index is not None:
-                self.menu_buttons[page_index] = button
-                button.clicked.connect(
-                    lambda checked=False, index=page_index:
-                    self._navigate_to(index)
-                )
-
+            button.setMinimumHeight(39)
+            self.menu_buttons[page_index] = button
+            button.clicked.connect(
+                lambda checked=False, index=page_index: self._navigate_to(index)
+            )
             layout.addWidget(button)
 
+    def _create_topbar(self):
+        topbar = QFrame()
+        topbar.setObjectName("topbar")
+        layout = QHBoxLayout(topbar)
+        layout.setContentsMargins(30, 15, 32, 15)
+        layout.setSpacing(14)
+
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        self.current_page_title = QLabel("Visão geral")
+        self.current_page_title.setObjectName("topbar_title")
+        titles.addWidget(self.current_page_title)
+        self.current_page_subtitle = QLabel(self.PAGE_INFO[0][1])
+        self.current_page_subtitle.setObjectName("topbar_subtitle")
+        titles.addWidget(self.current_page_subtitle)
+        layout.addLayout(titles)
         layout.addStretch()
 
-        footer = QLabel("MAZURON ERP  •  Gestão inteligente")
-        footer.setObjectName("sidebar_footer")
-        layout.addWidget(footer)
+        self.date_label = QLabel(QDate.currentDate().toString("dddd, dd/MM/yyyy"))
+        self.date_label.setObjectName("topbar_date")
+        layout.addWidget(self.date_label)
 
-        return sidebar
+        local_status = QLabel("●  Operação local")
+        local_status.setObjectName("local_status")
+        layout.addWidget(local_status)
+
+        sale_button = QPushButton("+ Nova venda")
+        sale_button.setObjectName("topbar_action")
+        sale_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        sale_button.clicked.connect(lambda: self._navigate_to(6))
+        layout.addWidget(sale_button)
+        return topbar
 
     def _navigate_to(self, index):
         self.pages.setCurrentIndex(index)
+        title, subtitle = self.PAGE_INFO[index]
+        self.current_page_title.setText(title)
+        self.current_page_subtitle.setText(subtitle)
 
         page = self.pages.widget(index)
         refresh = getattr(page, "refresh_data", None)

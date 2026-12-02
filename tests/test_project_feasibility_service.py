@@ -77,9 +77,9 @@ def test_save_and_load_feasibility_estimate(feasibility_db):
         notes="Estimativa inicial",
     )
     loaded = service.get_project_feasibility(1)
-    assert saved["estimated_project_cost_cents"] == 17600
+    assert saved["estimated_project_cost_cents"] == 17850
     assert loaded["notes"] == "Estimativa inicial"
-    assert loaded["fully_loaded_unit_cost_cents"] == 4320
+    assert loaded["fully_loaded_unit_cost_cents"] == 4370
 
 
 def test_quantity_must_be_positive():

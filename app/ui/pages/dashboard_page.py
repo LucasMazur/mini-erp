@@ -450,10 +450,11 @@ class DashboardPage(QWidget):
                        m.minimum_stock_quantity_milli AS minimum_stock
                 FROM materials m
                 LEFT JOIN stock_movements sm ON sm.material_id = m.id
-                WHERE m.active = 1 AND m.minimum_stock_quantity_milli > 0
+                WHERE m.active = 1
                 GROUP BY m.id
-                HAVING current_stock <= minimum_stock
-                ORDER BY current_stock - minimum_stock
+                HAVING current_stock <= 0 OR current_stock < minimum_stock
+                ORDER BY CASE WHEN current_stock <= 0 THEN 0 ELSE 1 END,
+                         current_stock - minimum_stock
                 LIMIT 8
                 """
             ).fetchall()
@@ -465,10 +466,11 @@ class DashboardPage(QWidget):
                     SELECT m.id
                     FROM materials m
                     LEFT JOIN stock_movements sm ON sm.material_id = m.id
-                    WHERE m.active = 1 AND m.minimum_stock_quantity_milli > 0
+                    WHERE m.active = 1
                     GROUP BY m.id
-                    HAVING COALESCE(SUM(sm.quantity_milli), 0)
-                        <= m.minimum_stock_quantity_milli
+                    HAVING COALESCE(SUM(sm.quantity_milli), 0) <= 0
+                        OR COALESCE(SUM(sm.quantity_milli), 0)
+                            < m.minimum_stock_quantity_milli
                 )
                 """
             ).fetchone()["total"]

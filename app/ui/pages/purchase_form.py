@@ -1,6 +1,7 @@
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
+    QCompleter,
     QDateEdit,
     QDialog,
     QDoubleSpinBox,
@@ -86,6 +87,15 @@ class PurchaseForm(QDialog):
         layout.addWidget(items_title)
 
         self.material_combo = QComboBox()
+        self.material_combo.setEditable(True)
+        self.material_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        completer = QCompleter(self.material_combo.model(), self)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.material_combo.setCompleter(completer)
+        self.material_combo.setPlaceholderText(
+            "Pesquise pelo nome do material..."
+        )
         self.unit_combo = QComboBox()
 
         item_form = QFormLayout()

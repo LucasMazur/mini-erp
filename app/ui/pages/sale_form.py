@@ -1,4 +1,5 @@
 from PySide6.QtCore import QDate, Qt
+from PySide6.QtWidgets import QCompleter
 from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
@@ -102,6 +103,14 @@ class SaleForm(QDialog):
         product_form.setVerticalSpacing(12)
 
         self.product_combo = QComboBox()
+        self.product_combo.setEditable(True)
+        self.product_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.product_combo.setPlaceholderText("Digite o código ou a descrição do produto...")
+        completer = QCompleter(self.product_combo.model(), self.product_combo)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.product_combo.setCompleter(completer)
         product_form.addRow("Produto", self.product_combo)
 
         self.quantity_input = QSpinBox()
@@ -185,15 +194,19 @@ class SaleForm(QDialog):
         self.products = {}
         for product in list_products():
             self.products[product["id"]] = product
-            self.product_combo.addItem(
-                f'{product["code"] or ""} • {product["name"]} ({product["unit_symbol"]})',
-                product["id"],
-            )
+            label = f'{product["code"]} • {product["name"]} ({product["unit_symbol"]})' if product["code"] else f'{product["name"]} ({product["unit_symbol"]})'
+            self.product_combo.addItem(label, product["id"])
         self.product_combo.currentIndexChanged.connect(self._update_suggested_price)
         self._update_suggested_price()
 
+    def _selected_product_id(self):
+        index = self.product_combo.currentIndex()
+        if index < 0 or self.product_combo.currentText() != self.product_combo.itemText(index):
+            return None
+        return self.product_combo.itemData(index)
+
     def _update_suggested_price(self):
-        product = self.products.get(self.product_combo.currentData())
+        product = self.products.get(self._selected_product_id())
         if product:
             price_cents = product["sale_price_cents"]
             self.price_input.setValue((price_cents or 0) / 100)
@@ -211,7 +224,7 @@ class SaleForm(QDialog):
         return f"R$ {cents / 100:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
     def _add_item(self):
-        product_id = self.product_combo.currentData()
+        product_id = self._selected_product_id()
         if product_id is None:
             return
         if any(item["product_id"] == product_id for item in self.items):

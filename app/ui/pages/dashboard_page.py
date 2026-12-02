@@ -3,7 +3,9 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
+    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -162,15 +164,51 @@ class DashboardPage(QWidget):
         layout.setContentsMargins(28, 24, 28, 28)
         layout.setSpacing(14)
 
-        title = QLabel("Resumo do negócio")
+        title = QLabel("Visão geral da loja")
         title.setObjectName("section_title")
         layout.addWidget(title)
 
         subtitle = QLabel(
-            "Acompanhe o desempenho do mês e os resultados acumulados da operação."
+            "Veja o que está acontecendo na loja e acesse os detalhes clicando nos indicadores."
         )
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(subtitle)
+
+        onboarding_title = QLabel("Primeiros passos")
+        onboarding_title.setObjectName("page_subtitle")
+        layout.addWidget(onboarding_title)
+
+        onboarding_hint = QLabel(
+            "Siga esta sequência para começar: organize os cadastros, defina as receitas, "
+            "registre compras, produza e depois lance as vendas. Use os botões ? ao lado "
+            "dos campos para entender como preencher cada informação."
+        )
+        onboarding_hint.setWordWrap(True)
+        layout.addWidget(onboarding_hint)
+
+        onboarding_layout = QHBoxLayout()
+        onboarding_layout.setSpacing(6)
+        onboarding_steps = [
+            ("1. Categorias", 7),
+            ("2. Fornecedores", 8),
+            ("3. Materiais", 2),
+            ("4. Produtos", 1),
+            ("5. Receitas", 4),
+            ("6. Compras", 3),
+            ("7. Produção", 5),
+            ("8. Vendas", 6),
+        ]
+        for step_text, page_index in onboarding_steps:
+            step_button = QPushButton(step_text)
+            step_button.setObjectName("dashboard_step_button")
+            step_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            step_button.setMinimumHeight(34)
+            if self.on_navigate:
+                step_button.clicked.connect(
+                    lambda checked=False, index=page_index: self.on_navigate(index)
+                )
+            onboarding_layout.addWidget(step_button)
+        layout.addLayout(onboarding_layout)
 
         priority_title = QLabel("O que precisa da sua atenção")
         priority_title.setObjectName("page_subtitle")

@@ -175,6 +175,8 @@ class DashboardPage(QWidget):
         cards_layout.setSpacing(14)
         indicators = [
             ("Vendas do mês", "sales_month", "R$ 0,00"),
+            ("Faturamento acumulado", "sales_all_time", "R$ 0,00"),
+            ("Vendas realizadas (total)", "sales_count_all_time", "0"),
             ("Compras do mês", "purchases_month", "R$ 0,00"),
             ("Produções no mês", "productions", "0"),
             ("Valor em estoque", "stock_value", "R$ 0,00"),
@@ -194,7 +196,7 @@ class DashboardPage(QWidget):
         charts_layout.setSpacing(18)
         self.monthly_chart = MonthlyChart()
         self.top_products_chart = BarChart(
-            "Produtos mais vendidos — mês atual"
+            "Produtos mais vendidos — histórico completo"
         )
         self.low_stock_chart = BarChart(
             "Materiais que precisam de atenção"
@@ -235,6 +237,15 @@ class DashboardPage(QWidget):
                 WHERE reversed_at IS NULL
                   AND sale_date >= date('now', 'localtime', 'start of month')
                   AND sale_date < date('now', 'localtime', 'start of month', '+1 month')
+                """
+            ).fetchone()
+
+            sales_all_time = connection.execute(
+                """
+                SELECT COUNT(*) AS sales_count,
+                       COALESCE(SUM(total_cents), 0) AS total
+                FROM sales
+                WHERE reversed_at IS NULL
                 """
             ).fetchone()
 
@@ -348,8 +359,6 @@ class DashboardPage(QWidget):
                 FROM sale_items si
                 JOIN sales s ON s.id = si.sale_id
                 WHERE s.reversed_at IS NULL
-                  AND s.sale_date >= date('now', 'localtime', 'start of month')
-                  AND s.sale_date < date('now', 'localtime', 'start of month', '+1 month')
                 GROUP BY si.product_name_snapshot
                 ORDER BY quantity DESC
                 LIMIT 5
@@ -373,6 +382,12 @@ class DashboardPage(QWidget):
 
         self.value_labels["sales_month"].setText(
             self._format_currency(sales["total"])
+        )
+        self.value_labels["sales_all_time"].setText(
+            self._format_currency(sales_all_time["total"])
+        )
+        self.value_labels["sales_count_all_time"].setText(
+            str(sales_all_time["sales_count"])
         )
         self.value_labels["purchases_month"].setText(
             self._format_currency(purchases["total"])

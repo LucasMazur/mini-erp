@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QFrame,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.database.connection import get_connection
 from app.services.image_storage import (
     delete_product_image,
@@ -122,6 +124,7 @@ class ProductForm(QDialog):
 
         self.unit_combo = QComboBox()
         identity_form.addRow("Unidade de estoque *", self.unit_combo)
+        add_field_help(identity_form, self.windowTitle())
         identity_layout.addLayout(identity_form)
         layout.addWidget(identity_card)
 

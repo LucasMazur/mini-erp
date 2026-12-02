@@ -32,8 +32,9 @@ def calculate_feasibility(values: dict) -> dict:
     sale_price = max(0, int(values.get("expected_sale_price_cents", 0)))
     unit_profit = sale_price - fully_loaded_unit_cost
     margin_bps = (
-        (unit_profit * 10000 + (sale_price // 2 if unit_profit >= 0 else -(sale_price // 2)))
-        // sale_price
+        (
+            (abs(unit_profit) * 10000 + sale_price // 2) // sale_price
+        ) * (1 if unit_profit >= 0 else -1)
         if sale_price > 0
         else None
     )

@@ -106,6 +106,7 @@ class MainWindow(QMainWindow):
         brand_text.setSpacing(1)
         name = QLabel("MAZURON")
         name.setObjectName("brand_name")
+        self.brand_text_widget = name
         brand_text.addWidget(name)
         descriptor = QLabel("GESTÃO • ERP")
         descriptor.setObjectName("brand_erp")
@@ -232,6 +233,7 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.setContentsMargins(
             8 if compact else 16, 16, 8 if compact else 16, 12
         )
+        self.brand_text_widget.setVisible(not compact)
         self.tagline_widget.setVisible(not compact)
         self.footer_widget.setVisible(not compact)
         for section in self.menu_sections:

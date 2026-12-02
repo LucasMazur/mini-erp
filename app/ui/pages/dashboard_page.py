@@ -64,7 +64,7 @@ class BarChart(QWidget):
             )
             painter.setBrush(QColor("#7C5CFF"))
             painter.drawRoundedRect(filled, 6, 6)
-            painter.setPen(QColor("#263445"))
+            painter.setPen(QColor("#EAF0FC"))
             painter.drawText(
                 QRectF(label_width + bar_width + 8, y, value_width, row_height),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -97,7 +97,7 @@ class MonthlyChart(QWidget):
         painter.drawText(0, 20, "Fluxo de caixa mensal — últimos 6 meses")
 
         if not self.values:
-            painter.setPen(QColor("#8290A0"))
+            painter.setPen(QColor("#8D9BB6"))
             painter.drawText(0, 60, "Sem dados para o período.")
             return
 
@@ -120,7 +120,7 @@ class MonthlyChart(QWidget):
             x = left + chart_width * (index + 0.5) / count
             y = zero_y - (value / maximum) * (chart_height / 2)
             points.append((x, y))
-            painter.setPen(QColor("#526B86"))
+            painter.setPen(QColor("#7C5CFF"))
             painter.drawText(
                 QRectF(x - 30, top + chart_height + 8, 60, 22),
                 Qt.AlignmentFlag.AlignHCenter,
@@ -280,6 +280,8 @@ class DashboardPage(QWidget):
         self._reflow_layouts()
 
     def _reflow_layouts(self):
+        if not hasattr(self, "cards_layout"):
+            return
         width = max(1, self.width())
         self.content_layout.setContentsMargins(16 if width < 760 else 22 if width < 1050 else 28, 16 if width < 760 else 24, 16 if width < 760 else 22 if width < 1050 else 28, 20)
         card_columns = 1 if width < 680 else 2 if width < 1080 else 3
@@ -552,7 +554,7 @@ class DashboardPage(QWidget):
             .replace(".", ",")
         )
         self.value_labels["gross_margin"].setStyleSheet(
-            "color: #187443;" if gross_profit >= 0 else "color: #B42318;"
+            "color: #45E0C8;" if gross_profit >= 0 else "color: #FF6B7A;"
         )
         operating_result = gross_profit - operating_expenses["total"]
         self.value_labels["operating_result"].setText(

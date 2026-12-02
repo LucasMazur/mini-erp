@@ -6,6 +6,7 @@ def _validate_material(
     name: str,
     stock_unit_id: int,
     minimum_stock_quantity_milli: int,
+    target_stock_quantity_milli: int,
     category_id: int | None = None,
 ) -> None:
     if not name.strip():
@@ -13,6 +14,12 @@ def _validate_material(
 
     if minimum_stock_quantity_milli < 0:
         raise ValueError("O estoque mínimo não pode ser negativo.")
+
+    if target_stock_quantity_milli < 0:
+        raise ValueError("O estoque ideal não pode ser negativo.")
+
+    if target_stock_quantity_milli and target_stock_quantity_milli < minimum_stock_quantity_milli:
+        raise ValueError("O estoque ideal não pode ser menor que o estoque mínimo.")
 
     with get_connection() as connection:
         unit = connection.execute(
@@ -45,6 +52,7 @@ def create_material(
     code: str | None = None,
     category_id: int | None = None,
     minimum_stock_quantity_milli: int = 0,
+    target_stock_quantity_milli: int = 0,
     notes: str | None = None,
 ) -> int:
     """Cadastra uma matéria-prima e retorna seu ID."""
@@ -53,6 +61,7 @@ def create_material(
         name,
         stock_unit_id,
         minimum_stock_quantity_milli,
+        target_stock_quantity_milli,
         category_id,
     )
 
@@ -65,9 +74,10 @@ def create_material(
                 category_id,
                 stock_unit_id,
                 minimum_stock_quantity_milli,
+                target_stock_quantity_milli,
                 notes
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 code.strip() or None if code else None,
@@ -75,6 +85,7 @@ def create_material(
                 category_id,
                 stock_unit_id,
                 minimum_stock_quantity_milli,
+                target_stock_quantity_milli,
                 notes or None,
             ),
         )
@@ -141,6 +152,7 @@ def update_material(
     code: str | None = None,
     category_id: int | None = None,
     minimum_stock_quantity_milli: int = 0,
+    target_stock_quantity_milli: int = 0,
     notes: str | None = None,
 ) -> None:
     """Atualiza os dados de uma matéria-prima."""
@@ -161,6 +173,7 @@ def update_material(
                 category_id = ?,
                 stock_unit_id = ?,
                 minimum_stock_quantity_milli = ?,
+                target_stock_quantity_milli = ?,
                 notes = ?
             WHERE id = ?
             """,
@@ -170,6 +183,7 @@ def update_material(
                 category_id,
                 stock_unit_id,
                 minimum_stock_quantity_milli,
+                target_stock_quantity_milli,
                 notes or None,
                 material_id,
             ),

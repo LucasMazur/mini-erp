@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (
     QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.database.connection import get_connection
 from app.services.consignment_service import (
     close_consignment, create_consignment, create_seller, get_consignment,
@@ -49,6 +51,7 @@ class SellerForm(QDialog):
         form.addRow("Endereço", self.address)
         form.addRow("Tipo de comissão", self.commission_type)
         form.addRow("Comissão", self.commission)
+        add_field_help(form, self.windowTitle())
         layout.addLayout(form)
         buttons = QHBoxLayout()
         buttons.addStretch()

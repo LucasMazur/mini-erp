@@ -799,6 +799,31 @@ def initialize_database() -> None:
             "CREATE INDEX idx_projects_status_priority_date ON projects(status, priority, target_date)",
             "CREATE INDEX idx_projects_client ON projects(client_name)",
         ],
+        20: [
+            """
+            CREATE TABLE project_feasibility (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL UNIQUE,
+                labor_hours_milli INTEGER NOT NULL DEFAULT 0 CHECK (labor_hours_milli >= 0),
+                hourly_rate_cents INTEGER NOT NULL DEFAULT 0 CHECK (hourly_rate_cents >= 0),
+                project_materials_cents INTEGER NOT NULL DEFAULT 0 CHECK (project_materials_cents >= 0),
+                prototype_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (prototype_cost_cents >= 0),
+                outsourced_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (outsourced_cost_cents >= 0),
+                other_project_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (other_project_cost_cents >= 0),
+                contingency_basis_points INTEGER NOT NULL DEFAULT 0 CHECK (contingency_basis_points >= 0),
+                manufacturing_unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (manufacturing_unit_cost_cents >= 0),
+                planned_quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (planned_quantity_milli > 0),
+                expected_sale_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (expected_sale_price_cents >= 0),
+                estimated_project_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_project_cost_cents >= 0),
+                fully_loaded_unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (fully_loaded_unit_cost_cents >= 0),
+                estimated_unit_profit_cents INTEGER NOT NULL DEFAULT 0,
+                gross_margin_basis_points INTEGER,
+                notes TEXT,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+        ],
     }
 
     with get_connection() as connection:

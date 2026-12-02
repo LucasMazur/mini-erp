@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from app.ui.widgets.field_help import add_field_help
+from app.ui.widgets.field_help import add_field_help, create_help_button
 
 from app.services.product_service import list_products
 from app.services.recipe_service import get_recipe, list_product_recipes
@@ -116,7 +116,16 @@ class ProductionForm(QDialog):
         self.notes_input = QTextEdit()
         self.notes_input.setPlaceholderText("Observações (opcional)")
         self.notes_input.setMaximumHeight(75)
-        layout.addWidget(self.notes_input)
+        notes_row = QHBoxLayout()
+        notes_row.addWidget(self.notes_input, 1)
+        notes_row.addWidget(
+            create_help_button(
+                self,
+                "Observações",
+                form_title=self.windowTitle(),
+            )
+        )
+        layout.addLayout(notes_row)
 
         buttons = QHBoxLayout()
         buttons.addStretch()

@@ -111,4 +111,19 @@ def get_stock_intelligence(reference_date: date | None = None) -> list[dict]:
             })
             result.append(material)
 
+    # Exibe primeiro os materiais que exigem atenção imediata.
+    # Dentro de cada grupo, mantém a ordenação alfabética.
+    status_priority = {
+        "Sem estoque": 0,
+        "Abaixo do mínimo": 1,
+        "Reposição recomendada": 2,
+        "Normal": 3,
+    }
+    result.sort(
+        key=lambda material: (
+            status_priority.get(material["status"], 4),
+            material["name"].casefold(),
+        )
+    )
+
     return result

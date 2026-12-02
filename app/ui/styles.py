@@ -69,6 +69,15 @@ QLabel { background: transparent; }
 #form_section_hint { color: #8A96A3; font-size: 10px; }
 #sale_total { color: #202B36; font-size: 25px; font-weight: 800; }
 
+#dashboard_step_button {
+    padding: 5px 7px; font-size: 10px; border-radius: 7px;
+}
+#field_help_button {
+    color: #526B86; background: #F1F5F8; border: 1px solid #DCE3EA;
+    border-radius: 10px; font-weight: 800; padding: 0;
+}
+#field_help_button:hover { background: #E3EBF2; border-color: #A8BACB; }
+
 /* Buttons */
 QPushButton {
     color: #344252; background: #FFFFFF; border: 1px solid #DCE3EA;

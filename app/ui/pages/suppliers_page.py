@@ -5,6 +5,8 @@ from PySide6.QtWidgets import (
     QTextEdit, QVBoxLayout, QWidget,
 )
 
+from app.ui.widgets.field_help import add_field_help
+
 from app.services.supplier_service import (
     create_supplier, deactivate_supplier, list_suppliers, update_supplier,
 )
@@ -65,6 +67,8 @@ class SupplierForm(QDialog):
         self.notes_input.setPlaceholderText("Condições comerciais, contatos ou observações...")
         self.notes_input.setMaximumHeight(105)
         form.addRow("Observações", self.notes_input)
+
+        add_field_help(form, self.windowTitle())
 
         layout.addLayout(form)
         layout.addStretch()

@@ -1,5 +1,6 @@
 
 from app.database.connection import get_connection
+from app.services.code_service import generate_next_code
 
 
 def create_supplier(
@@ -18,14 +19,17 @@ def create_supplier(
         raise ValueError("O nome do fornecedor é obrigatório.")
 
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        code = generate_next_code(connection, "suppliers", "FOR")
         cursor = connection.execute(
             """
             INSERT INTO suppliers (
-                name, document, phone, email, address, notes
+                code, name, document, phone, email, address, notes
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
+                code,
                 name,
                 document or None,
                 phone or None,

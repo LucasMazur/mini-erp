@@ -30,8 +30,8 @@ class ProductsPage(QWidget):
 
     def _create_interface(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(35, 30, 35, 30)
-        layout.setSpacing(18)
+        layout.setContentsMargins(28, 24, 28, 28)
+        layout.setSpacing(14)
 
         title = QLabel("Produtos")
         title.setObjectName("page_title")
@@ -45,8 +45,10 @@ class ProductsPage(QWidget):
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText(
-            "Pesquisar por nome ou código..."
+            "Pesquisar produto por nome ou código..."
         )
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setMinimumWidth(280)
         self.search_input.textChanged.connect(self.load_products)
 
         toolbar.addWidget(self.search_input)
@@ -93,6 +95,11 @@ class ProductsPage(QWidget):
         self.table.setEditTriggers(
             QTableWidget.EditTrigger.NoEditTriggers
         )
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().setDefaultSectionSize(42)
+        self.table.setMinimumHeight(280)
         self.table.setSelectionBehavior(
             QTableWidget.SelectionBehavior.SelectRows
         )

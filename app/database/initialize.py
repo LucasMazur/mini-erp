@@ -704,6 +704,29 @@ def initialize_database() -> None:
                 CHECK (target_stock_quantity_milli >= 0)
             """,
         ],
+        17: [
+            "CREATE TABLE code_sequences (entity TEXT PRIMARY KEY, prefix TEXT NOT NULL, last_value INTEGER NOT NULL CHECK (last_value >= 0))",
+            "ALTER TABLE suppliers ADD COLUMN code TEXT",
+            "ALTER TABLE categories ADD COLUMN code TEXT",
+            "ALTER TABLE units ADD COLUMN code TEXT",
+            "ALTER TABLE sellers ADD COLUMN code TEXT",
+            "UPDATE materials SET code = NULL",
+            "UPDATE materials SET code = 'MAT-' || printf('%06d', (SELECT COUNT(*) FROM materials m2 WHERE m2.id <= materials.id))",
+            "UPDATE suppliers SET code = 'FOR-' || printf('%06d', (SELECT COUNT(*) FROM suppliers s2 WHERE s2.id <= suppliers.id))",
+            "UPDATE categories SET code = 'CAT-' || printf('%06d', (SELECT COUNT(*) FROM categories c2 WHERE c2.id <= categories.id))",
+            "UPDATE units SET code = 'UNI-' || printf('%06d', (SELECT COUNT(*) FROM units u2 WHERE u2.id <= units.id))",
+            "UPDATE sellers SET code = 'LOJ-' || printf('%06d', (SELECT COUNT(*) FROM sellers s2 WHERE s2.id <= sellers.id))",
+            "CREATE UNIQUE INDEX idx_materials_code ON materials(code)",
+            "CREATE UNIQUE INDEX idx_suppliers_code ON suppliers(code)",
+            "CREATE UNIQUE INDEX idx_categories_code ON categories(code)",
+            "CREATE UNIQUE INDEX idx_units_code ON units(code)",
+            "CREATE UNIQUE INDEX idx_sellers_code ON sellers(code)",
+            "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'materials', 'MAT', COUNT(*) FROM materials",
+            "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'suppliers', 'FOR', COUNT(*) FROM suppliers",
+            "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'categories', 'CAT', COUNT(*) FROM categories",
+            "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'units', 'UNI', COUNT(*) FROM units",
+            "INSERT INTO code_sequences (entity, prefix, last_value) SELECT 'sellers', 'LOJ', COUNT(*) FROM sellers",
+        ],
     }
 
     with get_connection() as connection:

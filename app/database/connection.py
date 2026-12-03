@@ -1,20 +1,35 @@
-
+import os
 import sqlite3
 from pathlib import Path
 
 
+TEST_DATABASE_NAME = "mini_erp_test.db"
+PRODUCTION_DATABASE_NAME = "mini_erp.db"
+
+
+def is_test_mode() -> bool:
+    """Retorna True quando o aplicativo foi iniciado no ambiente de testes."""
+    return os.environ.get("MINI_ERP_ENV", "").strip().lower() == "test"
+
+
 def get_database_path() -> Path:
-    """Retorna o caminho do banco de dados durante o desenvolvimento."""
+    """Retorna o banco correspondente ao ambiente selecionado.
+
+    O ambiente oficial é o padrão. Para usar um banco isolado de testes,
+    defina MINI_ERP_ENV=test antes de iniciar o aplicativo.
+    """
     project_root = Path(__file__).resolve().parents[2]
     data_directory = project_root / "data"
-
     data_directory.mkdir(parents=True, exist_ok=True)
 
-    return data_directory / "mini_erp.db"
+    database_name = (
+        TEST_DATABASE_NAME if is_test_mode() else PRODUCTION_DATABASE_NAME
+    )
+    return data_directory / database_name
 
 
 def get_connection() -> sqlite3.Connection:
-    """Abre uma conexão configurada com o banco de dados."""
+    """Abre uma conexão configurada com o banco do ambiente atual."""
     database_path = get_database_path()
 
     connection = sqlite3.connect(

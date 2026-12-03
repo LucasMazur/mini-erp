@@ -159,6 +159,24 @@ python -m pip install -r requirements.txt
 python -m app.main
 ```
 
+## Ambiente de testes isolado
+
+O aplicativo usa o banco oficial `data/mini_erp.db` por padrão. Para testar sem alterar vendas, estoque ou financeiro reais, inicie a aplicação com:
+
+```powershell
+python -m app.main --test
+```
+
+O modo de teste utiliza exclusivamente `data/mini_erp_test.db`, inicializa esse banco com as migrações e unidades padrão e exibe avisos de **AMBIENTE DE TESTE** na janela. O banco de teste é separado e não é uma cópia automática dos dados oficiais; cadastre nele dados fictícios.
+
+Para voltar ao banco oficial, feche a aplicação e execute normalmente:
+
+```powershell
+python -m app.main
+```
+
+Não altere manualmente `MINI_ERP_ENV` para outro valor além de `test`. O modo oficial é o padrão.
+
 ## Testes e qualidade do código
 
 Para executar os testes automatizados:

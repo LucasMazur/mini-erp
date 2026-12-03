@@ -28,7 +28,7 @@ def main():
     initialize_database()
     seed_units()
 
-    app = QApplication(sys.argv)
+    app = QApplication([sys.argv[0]])
     app.setStyle("Fusion")
     app.setStyleSheet(APP_STYLE)
 

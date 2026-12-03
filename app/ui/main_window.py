@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.database.connection import is_test_mode
 from app.ui.pages.dashboard_page import DashboardPage
 from app.ui.pages.categories_page import CategoriesPage
 from app.ui.pages.materials_page import MaterialsPage
@@ -43,9 +44,11 @@ class MainWindow(QMainWindow):
         12: ("Projetos", "Gerencie briefing, planejamento, execução e entrega de projetos."),
     }
 
-    def __init__(self):
+    def __init__(self, test_mode=None):
         super().__init__()
-        self.setWindowTitle("MAZURON ERP")
+        self.test_mode = is_test_mode() if test_mode is None else test_mode
+        title = "MAZURON ERP — AMBIENTE DE TESTE" if self.test_mode else "MAZURON ERP"
+        self.setWindowTitle(title)
         self.setMinimumSize(680, 520)
         self._fit_to_screen()
         self.menu_buttons = {}
@@ -133,9 +136,16 @@ class MainWindow(QMainWindow):
         brand.addStretch()
         layout.addLayout(brand)
 
-        tagline = QLabel("Controle simples. Decisões melhores.")
+        tagline_text = (
+            "⚠ AMBIENTE DE TESTE — dados fictícios"
+            if self.test_mode
+            else "Controle simples. Decisões melhores."
+        )
+        tagline = QLabel(tagline_text)
         tagline.setObjectName("brand_tagline")
         tagline.setWordWrap(True)
+        if self.test_mode:
+            tagline.setStyleSheet("color: #ff6b6b; font-weight: bold;")
         layout.addWidget(tagline)
         self.tagline_widget = tagline
         layout.addSpacing(14)
@@ -163,7 +173,11 @@ class MainWindow(QMainWindow):
         footer_title = QLabel("MAZURON ERP")
         footer_title.setObjectName("sidebar_footer_title")
         footer_layout.addWidget(footer_title)
-        footer_text = QLabel("Modo local • Seus dados no dispositivo")
+        footer_text = QLabel(
+            "Banco de TESTE • sem dados reais"
+            if self.test_mode
+            else "Modo local • Seus dados no dispositivo"
+        )
         footer_text.setObjectName("sidebar_footer")
         footer_text.setWordWrap(True)
         footer_layout.addWidget(footer_text)
@@ -201,8 +215,12 @@ class MainWindow(QMainWindow):
 
         titles = QVBoxLayout()
         titles.setSpacing(2)
-        self.current_page_title = QLabel("MAZURON ERP")
+        self.current_page_title = QLabel(
+            "MAZURON ERP • TESTE" if self.test_mode else "MAZURON ERP"
+        )
         self.current_page_title.setObjectName("topbar_title")
+        if self.test_mode:
+            self.current_page_title.setStyleSheet("color: #ff6b6b;")
         titles.addWidget(self.current_page_title)
         self.current_page_subtitle = QLabel("Sistema de gestão • " + self.PAGE_INFO[0][0])
         self.current_page_subtitle.setObjectName("topbar_subtitle")
@@ -214,8 +232,12 @@ class MainWindow(QMainWindow):
         self.date_label.setObjectName("topbar_date")
         layout.addWidget(self.date_label)
 
-        local_status = QLabel("●  Operação local")
+        local_status = QLabel(
+            "●  BANCO DE TESTE" if self.test_mode else "●  Operação local"
+        )
         local_status.setObjectName("local_status")
+        if self.test_mode:
+            local_status.setStyleSheet("color: #ff6b6b; font-weight: bold;")
         layout.addWidget(local_status)
 
         sale_button = QPushButton("+ Nova venda")
@@ -229,7 +251,9 @@ class MainWindow(QMainWindow):
     def _navigate_to(self, index):
         self.pages.setCurrentIndex(index)
         title, subtitle = self.PAGE_INFO[index]
-        self.current_page_title.setText("MAZURON ERP")
+        self.current_page_title.setText(
+            "MAZURON ERP • TESTE" if self.test_mode else "MAZURON ERP"
+        )
         self.current_page_subtitle.setText(f"Sistema de gestão • {title}  /  {subtitle}")
 
         page = self.pages.widget(index)
@@ -239,7 +263,6 @@ class MainWindow(QMainWindow):
 
         for page_index, button in self.menu_buttons.items():
             button.setChecked(page_index == index)
-
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

@@ -91,8 +91,8 @@ def add_project_quote_line(project_id: int, description: str, quantity_milli: in
                 connection.execute(
                     """INSERT INTO project_quote_lines
                     (project_id, description, quantity_milli, unit_label,
-                     unit_price_cents, line_total_cents)
-                    VALUES (?, ?, ?, ?, ?, ?)""",
+                     unit_price_cents, line_total_cents, is_auto)
+                    VALUES (?, ?, ?, ?, ?, ?, 1)""",
                     (project_id, base_line["description"],
                      base_line["quantity_milli"], base_line.get("unit_label") or "un",
                      base_line["unit_price_cents"], base_line["line_total_cents"]),
@@ -126,7 +126,23 @@ def _get_quote_lines(project_id: int, project: dict, feasibility: dict | None,
             (project_id,),
         ).fetchall()
     if rows:
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            if item.get("is_auto"):
+                quantity = int(item["quantity_milli"])
+                item["unit_price_cents"] = suggested_unit_price_cents
+                item["line_total_cents"] = (
+                    quantity * suggested_unit_price_cents + 500
+                ) // 1000
+                with get_connection() as connection:
+                    connection.execute(
+                        """UPDATE project_quote_lines SET unit_price_cents=?,
+                        line_total_cents=? WHERE id=? AND is_auto=1""",
+                        (item["unit_price_cents"], item["line_total_cents"], item["id"]),
+                    )
+            result.append(item)
+        return result
     if suggested_unit_price_cents <= 0:
         return []
     quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)

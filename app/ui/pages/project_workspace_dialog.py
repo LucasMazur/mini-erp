@@ -346,7 +346,7 @@ class ProjectWorkspaceDialog(QDialog):
             return
         try:
             delete_project_attachment(attachment_id)
-        except ValueError as error:
+        except (ValueError, OSError) as error:
             QMessageBox.warning(self, "Arquivo", str(error))
         self._load_files()
 

@@ -922,6 +922,13 @@ def initialize_database() -> None:
             ADD COLUMN company_address TEXT
             """,
         ],
+        23: [
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN target_margin_basis_points INTEGER NOT NULL DEFAULT 3500
+            CHECK (target_margin_basis_points >= 0 AND target_margin_basis_points < 10000)
+            """,
+        ],
     }
 
     with get_connection() as connection:

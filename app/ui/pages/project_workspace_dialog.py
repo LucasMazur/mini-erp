@@ -341,9 +341,7 @@ class ProjectWorkspaceDialog(QDialog):
     def _load_costs(self):
         rows = list_project_cost_items(self.project["id"])
         self.costs_table.setRowCount(len(rows))
-        total = 0
         for i, row in enumerate(rows):
-            total += row["total_cost_cents"]
             vals = [COST_CATEGORIES[row["category"]], row["description"],
                     f"{row['quantity_milli']/1000:g} {row['unit_label']}",
                     _money(row["unit_cost_cents"]), _money(row["total_cost_cents"])]
@@ -353,7 +351,6 @@ class ProjectWorkspaceDialog(QDialog):
                     item.setData(Qt.ItemDataRole.UserRole, row["id"])
                 self.costs_table.setItem(i, col, item)
         preview = get_project_quote_preview(self.project["id"])
-        feasibility = preview["feasibility"]
         lines = [f"Custos itemizados: {_money(preview['itemized_cost_cents'])}"]
         if preview["itemized_contingency_cents"]:
             lines.append(f"Contingência: {_money(preview['itemized_contingency_cents'])}")

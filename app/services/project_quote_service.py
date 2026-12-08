@@ -336,6 +336,24 @@ def generate_project_quote_pdf(project_id: int, output_path: str) -> Path:
         for label, value in terms:
             if value:
                 story.append(Paragraph(f"<b>{label}:</b> {escape(str(value))}", styles["SmallText"]))
+    reference_files = [
+        item for item in data["attachments"]
+        if item["category"] in ("prototype", "reference", "deliverable")
+    ]
+    if reference_files:
+        story.append(Paragraph("Arquivos de referência vinculados", styles["SectionHeading"]))
+        for item in reference_files:
+            category = {
+                "prototype": "Protótipo",
+                "reference": "Referência",
+                "deliverable": "Entregável",
+            }.get(item["category"], item["category"])
+            details = f"{category}: {item['original_name']}"
+            if item.get("version_label"):
+                details += f" • {item['version_label']}"
+            if item.get("description"):
+                details += f" • {item['description']}"
+            story.append(Paragraph(escape(details), styles["SmallText"]))
     story.append(Spacer(1, 8 * mm))
     story.append(Paragraph("Aprovação do cliente", styles["SectionHeading"]))
     signature = Table([

@@ -78,7 +78,7 @@ def add_project_quote_line(project_id: int, description: str, quantity_milli: in
     if quantity_milli <= 0 or unit_price_cents < 0:
         raise ValueError("Quantidade ou preço inválido.")
     total = (quantity_milli * unit_price_cents + 500) // 1000
-        # Persist the automatic base line before adding optional commercial items.
+    # Persist the automatic base line before adding optional commercial items.
     with get_connection() as connection:
         existing = connection.execute(
             "SELECT 1 FROM project_quote_lines WHERE project_id=? LIMIT 1",
@@ -159,7 +159,10 @@ def get_project_quote_preview(project_id: int) -> dict:
         unit_manufacturing_cost = int((feasibility or {}).get("manufacturing_unit_cost_cents") or 0)
         cost_basis = fixed_project_cost + (unit_manufacturing_cost * planned_quantity + 500) // 1000
     unit_cost_basis = (cost_basis * 1000 + planned_quantity // 2) // planned_quantity
-    target_margin_bps = max(0, min(9999, int(settings.get("target_margin_basis_points") or 3500)))
+    target_margin_bps = max(0, min(9999, int(
+        settings.get("target_margin_basis_points")
+        if settings.get("target_margin_basis_points") is not None else 3500
+    )))
     suggested_price = (
         (unit_cost_basis * 10000 + (10000 - target_margin_bps) // 2)
         // (10000 - target_margin_bps)

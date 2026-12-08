@@ -208,3 +208,11 @@ GitHub: [@LucasMazur](https://github.com/LucasMazur)
 - O orçamento usa 30 dias de validade por padrão. A marca/empresa, dados comerciais, margem e condições podem ser configurados por projeto.
 
 Na tela **Projetos**, cadastre ou selecione um cliente, salve o projeto e abra **Arquivos / custos / orçamento** para anexar referências, detalhar custos e gerar a proposta PDF.
+
+## Custo completo de produção
+
+- No cadastro de cada produto, configure **mão de obra por unidade** e **custos variáveis por unidade** (energia elétrica, consumíveis, desgaste da máquina, perdas e outros gastos variáveis).
+- Ao registrar uma produção, o custo estimado mostra materiais, mão de obra e variáveis separadamente.
+- O custo total registrado no lote e o valor financeiro de entrada no estoque do produto acabado incluem os três componentes. A tela de histórico de produção também exibe mão de obra e variáveis em colunas próprias.
+- Os valores são copiados para o registro de produção no momento do lançamento. Alterar o cadastro do produto afeta as próximas produções, não reescreve o histórico.
+- Para projetos personalizados, a viabilidade possui itens editáveis de mão de obra, energia e custos variáveis. Todos os itens preenchidos entram no custo do orçamento.

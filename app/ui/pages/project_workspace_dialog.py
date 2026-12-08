@@ -175,7 +175,11 @@ class ProjectWorkspaceDialog(QDialog):
         self.costs_total = QLabel()
         self.costs_total.setObjectName("page_subtitle")
         costs_layout.addWidget(self.costs_total)
-        note = QLabel("Estes valores são custos internos da viabilidade; não são exibidos como custo unitário no orçamento do cliente.")
+        note = QLabel(
+            "Os custos itemizados são a base do preço sugerido quando houver itens. "
+            "Sem itens detalhados, o sistema usa os valores agregados da aba Viabilidade. "
+            "Esses custos internos não aparecem como custo no PDF do cliente."
+        )
         note.setWordWrap(True)
         costs_layout.addWidget(note)
         tabs.addTab(costs_tab, "Custos da viabilidade")
@@ -221,6 +225,14 @@ class ProjectWorkspaceDialog(QDialog):
         quote_form.addRow("Garantia", self.warranty)
         quote_form.addRow("Exclusões / observações", self.exclusions)
         quote_layout.addLayout(quote_form)
+        pricing_note = QLabel(
+            "O preço sugerido é calculado a partir do custo total e da margem bruta alvo. "
+            "Se o preço de venda estiver preenchido na aba Viabilidade, ele prevalece. "
+            "Use R$ 0,00 nessa aba para aplicar automaticamente a margem alvo."
+        )
+        pricing_note.setWordWrap(True)
+        pricing_note.setObjectName("page_subtitle")
+        quote_layout.addWidget(pricing_note)
         line_toolbar = QHBoxLayout()
         add_line = QPushButton("+ Item do orçamento")
         add_line.clicked.connect(self._add_quote_line)

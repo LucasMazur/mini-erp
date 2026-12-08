@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 import app.database.connection as database_connection

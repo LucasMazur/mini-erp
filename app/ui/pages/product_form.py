@@ -219,6 +219,39 @@ class ProductForm(QDialog):
         self.price_checkbox.toggled.connect(self.price_input.setEnabled)
         layout.addWidget(price_card)
 
+        costs_card, costs_layout = self._create_card(
+            "Custos de fabricação",
+            "Custos padrão por unidade. Serão considerados automaticamente "
+            "na estimativa e no custo registrado de cada produção.",
+        )
+        costs_form = QFormLayout()
+        self.labor_cost_input = QDoubleSpinBox()
+        self.labor_cost_input.setDecimals(2)
+        self.labor_cost_input.setRange(0, 99999999.99)
+        self.labor_cost_input.setPrefix("R$ ")
+        self.labor_cost_input.setGroupSeparatorShown(True)
+        self.labor_cost_input.setMinimumHeight(36)
+        costs_form.addRow("Mão de obra por unidade", self.labor_cost_input)
+
+        self.variable_cost_input = QDoubleSpinBox()
+        self.variable_cost_input.setDecimals(2)
+        self.variable_cost_input.setRange(0, 99999999.99)
+        self.variable_cost_input.setPrefix("R$ ")
+        self.variable_cost_input.setGroupSeparatorShown(True)
+        self.variable_cost_input.setMinimumHeight(36)
+        costs_form.addRow("Custos variáveis por unidade", self.variable_cost_input)
+
+        costs_hint = QLabel(
+            "Inclua energia elétrica, consumíveis, desgaste da máquina, "
+            "perdas e outros gastos variáveis. Informe o total por peça; "
+            "o custo de mão de obra também é informado por peça."
+        )
+        costs_hint.setObjectName("form_section_hint")
+        costs_hint.setWordWrap(True)
+        costs_layout.addLayout(costs_form)
+        costs_layout.addWidget(costs_hint)
+        layout.addWidget(costs_card)
+
         notes_card, notes_layout = self._create_card(
             "Observações", "Detalhes internos opcionais sobre o produto."
         )
@@ -306,6 +339,12 @@ class ProductForm(QDialog):
             self.price_input.setValue(price / 100)
 
         self.notes_input.setPlainText(self.product["notes"] or "")
+        self.labor_cost_input.setValue(
+            (self.product.get("labor_cost_per_unit_cents") or 0) / 100
+        )
+        self.variable_cost_input.setValue(
+            (self.product.get("variable_cost_per_unit_cents") or 0) / 100
+        )
         self._show_product_image(self.product.get("image_path"))
 
     def _show_product_image(self, image_path=None):
@@ -407,6 +446,12 @@ class ProductForm(QDialog):
                 "stock_unit_id": self.unit_combo.currentData(),
                 "sale_price_cents": price_cents,
                 "notes": self.notes_input.toPlainText(),
+                "labor_cost_per_unit_cents": round(
+                    self.labor_cost_input.value() * 100
+                ),
+                "variable_cost_per_unit_cents": round(
+                    self.variable_cost_input.value() * 100
+                ),
             }
 
             if self.product:

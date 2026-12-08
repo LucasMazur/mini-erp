@@ -33,7 +33,20 @@ def _validate_product(
     stock_unit_id,
     sale_price_cents,
     category_id=None,
+    labor_cost_per_unit_cents=0,
+    variable_cost_per_unit_cents=0,
 ):
+    for value, label in (
+        (labor_cost_per_unit_cents, "O custo de mão de obra"),
+        (variable_cost_per_unit_cents, "O custo variável"),
+    ):
+        if (
+            not isinstance(value, int)
+            or isinstance(value, bool)
+            or value < 0
+        ):
+            raise ValueError(f"{label} deve ser um valor inteiro não negativo em centavos.")
+
     if not name or not name.strip():
         raise ValueError("O nome do produto é obrigatório.")
 
@@ -77,17 +90,23 @@ def create_product(
     sale_price_cents=None,
     notes=None,
     image_path=None,
+    labor_cost_per_unit_cents=0,
+    variable_cost_per_unit_cents=0,
 ):
-    _validate_product(name, stock_unit_id, sale_price_cents, category_id)
+    _validate_product(
+        name, stock_unit_id, sale_price_cents, category_id,
+        labor_cost_per_unit_cents, variable_cost_per_unit_cents,
+    )
 
     with get_connection() as connection:
         cursor = connection.execute(
             """
             INSERT INTO products (
                 code, name, category_id, stock_unit_id,
-                sale_price_cents, notes, image_path
+                sale_price_cents, notes, image_path,
+                labor_cost_per_unit_cents, variable_cost_per_unit_cents
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 code.strip() if code else None,
@@ -97,6 +116,8 @@ def create_product(
                 sale_price_cents,
                 notes,
                 image_path,
+                labor_cost_per_unit_cents,
+                variable_cost_per_unit_cents,
             ),
         )
 
@@ -161,8 +182,13 @@ def update_product(
     sale_price_cents=None,
     notes=None,
     image_path=_UNSET,
+    labor_cost_per_unit_cents=0,
+    variable_cost_per_unit_cents=0,
 ):
-    _validate_product(name, stock_unit_id, sale_price_cents, category_id)
+    _validate_product(
+        name, stock_unit_id, sale_price_cents, category_id,
+        labor_cost_per_unit_cents, variable_cost_per_unit_cents,
+    )
 
     with get_connection() as connection:
         if image_path is _UNSET:
@@ -175,7 +201,9 @@ def update_product(
                     category_id = ?,
                     stock_unit_id = ?,
                     sale_price_cents = ?,
-                    notes = ?
+                    notes = ?,
+                    labor_cost_per_unit_cents = ?,
+                    variable_cost_per_unit_cents = ?
                 WHERE id = ?
                 """,
                 (
@@ -185,6 +213,8 @@ def update_product(
                     stock_unit_id,
                     sale_price_cents,
                     notes,
+                    labor_cost_per_unit_cents,
+                    variable_cost_per_unit_cents,
                     product_id,
                 ),
             )
@@ -199,7 +229,9 @@ def update_product(
                     stock_unit_id = ?,
                     sale_price_cents = ?,
                     notes = ?,
-                    image_path = ?
+                    image_path = ?,
+                    labor_cost_per_unit_cents = ?,
+                    variable_cost_per_unit_cents = ?
                 WHERE id = ?
                 """,
                 (
@@ -210,6 +242,8 @@ def update_product(
                     sale_price_cents,
                     notes,
                     image_path,
+                    labor_cost_per_unit_cents,
+                    variable_cost_per_unit_cents,
                     product_id,
                 ),
             )

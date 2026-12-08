@@ -44,15 +44,18 @@ def save_project_quote_settings(project_id: int, **values) -> None:
             """INSERT INTO project_quote_settings (
                 project_id, quote_number, quote_date, valid_days, delivery_term,
                 payment_terms, warranty_terms, exclusions, company_name,
-                company_document, company_contact, company_address
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                company_document, company_contact, company_address,
+                target_margin_basis_points
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id) DO UPDATE SET
                 quote_number=excluded.quote_number, quote_date=excluded.quote_date,
                 valid_days=excluded.valid_days, delivery_term=excluded.delivery_term,
                 payment_terms=excluded.payment_terms, warranty_terms=excluded.warranty_terms,
                 exclusions=excluded.exclusions, company_name=excluded.company_name,
                 company_document=excluded.company_document, company_contact=excluded.company_contact,
-                company_address=excluded.company_address, updated_at=CURRENT_TIMESTAMP""",
+                company_address=excluded.company_address,
+                target_margin_basis_points=excluded.target_margin_basis_points,
+                updated_at=CURRENT_TIMESTAMP""",
             (
                 project_id, quote_number, values.get("quote_date") or date.today().isoformat(),
                 valid_days, values.get("delivery_term") or None,
@@ -60,6 +63,7 @@ def save_project_quote_settings(project_id: int, **values) -> None:
                 values.get("exclusions") or None, values.get("company_name") or None,
                 values.get("company_document") or None, values.get("company_contact") or None,
                 values.get("company_address") or None,
+                max(0, min(9999, int(values.get("target_margin_basis_points", 3500)))),
             ),
         )
 
@@ -74,30 +78,24 @@ def add_project_quote_line(project_id: int, description: str, quantity_milli: in
     if quantity_milli <= 0 or unit_price_cents < 0:
         raise ValueError("Quantidade ou preço inválido.")
     total = (quantity_milli * unit_price_cents + 500) // 1000
-    # Preserve the automatically generated base quote line when adding a
-    # second commercial item. The first manual line should supplement it.
+        # Persist the automatic base line before adding optional commercial items.
     with get_connection() as connection:
         existing = connection.execute(
             "SELECT 1 FROM project_quote_lines WHERE project_id=? LIMIT 1",
             (project_id,),
         ).fetchone()
     if existing is None:
-        project = get_project(project_id)
-        feasibility = get_project_feasibility(project_id)
-        if not project:
-            raise ValueError("Projeto não encontrado.")
-        if feasibility and feasibility.get("expected_sale_price_cents"):
-            base_quantity = int(feasibility.get("planned_quantity_milli") or 1000)
-            base_price = int(feasibility["expected_sale_price_cents"])
-            base_total = (base_quantity * base_price + 500) // 1000
+        preview = get_project_quote_preview(project_id)
+        for base_line in preview["lines"]:
             with get_connection() as connection:
                 connection.execute(
                     """INSERT INTO project_quote_lines
                     (project_id, description, quantity_milli, unit_label,
                      unit_price_cents, line_total_cents)
                     VALUES (?, ?, ?, ?, ?, ?)""",
-                    (project_id, f"Desenvolvimento e fabricação: {project['name']}",
-                     base_quantity, "un", base_price, base_total),
+                    (project_id, base_line["description"],
+                     base_line["quantity_milli"], base_line.get("unit_label") or "un",
+                     base_line["unit_price_cents"], base_line["line_total_cents"]),
                 )
     with get_connection() as connection:
         cursor = connection.execute(
@@ -120,7 +118,8 @@ def delete_project_quote_line(line_id: int) -> None:
             raise ValueError("Item do orçamento não encontrado.")
 
 
-def _get_quote_lines(project_id: int, project: dict, feasibility: dict | None) -> list[dict]:
+def _get_quote_lines(project_id: int, project: dict, feasibility: dict | None,
+                      suggested_unit_price_cents: int) -> list[dict]:
     with get_connection() as connection:
         rows = connection.execute(
             "SELECT * FROM project_quote_lines WHERE project_id=? ORDER BY id",
@@ -128,16 +127,15 @@ def _get_quote_lines(project_id: int, project: dict, feasibility: dict | None) -
         ).fetchall()
     if rows:
         return [dict(row) for row in rows]
-    if not feasibility or not feasibility.get("expected_sale_price_cents"):
+    if suggested_unit_price_cents <= 0:
         return []
-    quantity = int(feasibility.get("planned_quantity_milli") or 1000)
-    price = int(feasibility["expected_sale_price_cents"])
-    total = (quantity * price + 500) // 1000
+    quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)
+    total = (quantity * suggested_unit_price_cents + 500) // 1000
     return [{
         "description": f"Desenvolvimento e fabricação: {project['name']}",
         "quantity_milli": quantity,
         "unit_label": "un",
-        "unit_price_cents": price,
+        "unit_price_cents": suggested_unit_price_cents,
         "line_total_cents": total,
     }]
 
@@ -148,7 +146,28 @@ def get_project_quote_preview(project_id: int) -> dict:
         raise ValueError("Projeto não encontrado.")
     feasibility = get_project_feasibility(project_id)
     settings = _quote_settings(project_id)
-    lines = _get_quote_lines(project_id, project, feasibility)
+    cost_items = list_project_cost_items(project_id)
+    itemized_cost = sum(item["total_cost_cents"] for item in cost_items)
+    contingency_bps = int((feasibility or {}).get("contingency_basis_points") or 0)
+    contingency_cost = (itemized_cost * contingency_bps + 5000) // 10000
+    itemized_total = itemized_cost + contingency_cost
+    planned_quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)
+    if itemized_cost > 0:
+        cost_basis = itemized_total
+    else:
+        fixed_project_cost = int((feasibility or {}).get("estimated_project_cost_cents") or 0)
+        unit_manufacturing_cost = int((feasibility or {}).get("manufacturing_unit_cost_cents") or 0)
+        cost_basis = fixed_project_cost + (unit_manufacturing_cost * planned_quantity + 500) // 1000
+    unit_cost_basis = (cost_basis * 1000 + planned_quantity // 2) // planned_quantity
+    target_margin_bps = max(0, min(9999, int(settings.get("target_margin_basis_points") or 3500)))
+    suggested_price = (
+        (unit_cost_basis * 10000 + (10000 - target_margin_bps) // 2)
+        // (10000 - target_margin_bps)
+        if unit_cost_basis > 0 else 0
+    )
+    manual_price = int((feasibility or {}).get("expected_sale_price_cents") or 0)
+    selected_unit_price = manual_price or suggested_price
+    lines = _get_quote_lines(project_id, project, feasibility, selected_unit_price)
     total = sum(line["line_total_cents"] for line in lines)
     quote_date = settings.get("quote_date") or date.today().isoformat()
     valid_days = int(settings.get("valid_days") or 30)
@@ -160,18 +179,11 @@ def get_project_quote_preview(project_id: int) -> dict:
                 "SELECT * FROM clients WHERE id=?", (project["client_id"],)
             ).fetchone()
         client = dict(row) if row else None
-    cost_items = list_project_cost_items(project_id)
-    itemized_cost = sum(item["total_cost_cents"] for item in cost_items)
-    contingency_bps = int((feasibility or {}).get("contingency_basis_points") or 0)
-    contingency_cost = (itemized_cost * contingency_bps + 5000) // 10000
-    itemized_total = itemized_cost + contingency_cost
-    planned_quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)
-    itemized_unit_cost = (itemized_total * 1000 + planned_quantity // 2) // planned_quantity
-    sale_price = int((feasibility or {}).get("expected_sale_price_cents") or 0)
-    itemized_unit_profit = sale_price - itemized_unit_cost
+    itemized_unit_cost = unit_cost_basis
+    itemized_unit_profit = selected_unit_price - itemized_unit_cost
     itemized_margin = (
-        (itemized_unit_profit * 10000 + sale_price // 2) // sale_price
-        if sale_price > 0 else None
+        (itemized_unit_profit * 10000 + selected_unit_price // 2) // selected_unit_price
+        if selected_unit_price > 0 else None
     )
     return {
         "project": project, "client": client, "feasibility": feasibility,
@@ -181,6 +193,9 @@ def get_project_quote_preview(project_id: int) -> dict:
         "itemized_contingency_cents": contingency_cost,
         "itemized_total_cost_cents": itemized_total,
         "itemized_unit_cost_cents": itemized_unit_cost,
+        "suggested_unit_price_cents": suggested_price,
+        "selected_unit_price_cents": selected_unit_price,
+        "target_margin_basis_points": target_margin_bps,
         "itemized_unit_profit_cents": itemized_unit_profit,
         "itemized_margin_basis_points": itemized_margin,
         "attachments": list_project_attachments(project_id),

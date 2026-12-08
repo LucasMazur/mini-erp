@@ -8,7 +8,7 @@ from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
     PROJECT_STATUSES, PROJECT_PRIORITIES,
 )
-from app.services.project_feasibility_service import (
+from app.services.client_service import list_clients\nfrom app.ui.pages.client_form import ClientForm\nfrom app.services.project_feasibility_service import (
     calculate_feasibility, get_project_feasibility, save_project_feasibility,
 )
 
@@ -46,8 +46,17 @@ class ProjectForm(QDialog):
         self.name = QLineEdit()
         self.name.setPlaceholderText("Ex.: Desenvolvimento de suporte personalizado")
         form.addRow("Nome do projeto *", self.name)
+        client_row = QHBoxLayout()
+        self.client_link = QComboBox()
+        self.client_link.addItem("— Sem cliente cadastrado —", None)
+        self._load_clients()
+        client_row.addWidget(self.client_link, 1)
+        add_client = QPushButton("+ Cadastrar cliente")
+        add_client.clicked.connect(self._new_client)
+        client_row.addWidget(add_client)
+        form.addRow("Cliente cadastrado", client_row)
         self.client = QLineEdit()
-        self.client.setPlaceholderText("Cliente ou solicitante")
+        self.client.setPlaceholderText("Nome livre (opcional, para registros antigos)")
         form.addRow("Cliente / solicitante", self.client)
         self.kind = QComboBox()
         self.kind.addItem("Projeto para cliente", "cliente")
@@ -164,6 +173,21 @@ class ProjectForm(QDialog):
         if project:
             self._load(project)
 
+    def _load_clients(self, selected_id=None):
+        self.client_link.clear()
+        self.client_link.addItem("— Sem cliente cadastrado —", None)
+        for client in list_clients():
+            self.client_link.addItem(f"{client['code']} • {client['name']}", client["id"])
+        if selected_id is not None:
+            index = self.client_link.findData(selected_id)
+            if index >= 0:
+                self.client_link.setCurrentIndex(index)
+
+    def _new_client(self):
+        dialog = ClientForm(self)
+        if dialog.exec() and dialog.client_id:
+            self._load_clients(dialog.client_id)
+
     @staticmethod
     def _money_spin():
         spin = QDoubleSpinBox()
@@ -228,6 +252,7 @@ class ProjectForm(QDialog):
         self.code.setText(p.get("code") or "")
         self.name.setText(p["name"] or "")
         self.client.setText(p.get("client_name") or "")
+        self._load_clients(p.get("client_id"))
         self.kind.setCurrentIndex(self.kind.findData(p["project_type"]))
         self.responsible.setText(p.get("responsible") or "")
         self.priority.setCurrentIndex(self.priority.findData(p["priority"]))
@@ -263,6 +288,7 @@ class ProjectForm(QDialog):
         values = {
             "name": self.name.text().strip(),
             "client_name": self.client.text().strip() or None,
+            "client_id": self.client_link.currentData(),
             "project_type": self.kind.currentData(),
             "responsible": self.responsible.text().strip() or None,
             "priority": self.priority.currentData(),
@@ -353,7 +379,7 @@ class ProjectsPage(QWidget):
         self.rows = list_projects(self.search.text(), self.status_filter.currentData(), self.priority_filter.currentData())
         self.table.setRowCount(len(self.rows))
         for row, p in enumerate(self.rows):
-            vals = [p["code"], p["name"], p.get("client_name") or "—",
+            vals = [p["code"], p["name"], p.get("client_display_name") or p.get("client_name") or "—",
                 p["priority"].capitalize(), STATUS_LABELS.get(p["status"],p["status"]),
                 QDate.fromString(p["entry_date"],"yyyy-MM-dd").toString("dd/MM/yyyy"),
                 QDate.fromString(p["target_date"],"yyyy-MM-dd").toString("dd/MM/yyyy") if p.get("target_date") else "—"]

@@ -14,6 +14,7 @@ from app.services.project_attachment_service import (
 from app.services.project_cost_service import (
     COST_CATEGORIES, add_project_cost_item,
     delete_project_cost_item, list_project_cost_items,
+    seed_project_cost_template, update_project_cost_item,
 )
 from app.services.project_quote_service import (
     add_project_quote_line, delete_project_quote_line,
@@ -28,9 +29,10 @@ def _money(cents):
 
 
 class ProjectCostItemForm(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, item=None):
         super().__init__(parent)
-        self.setWindowTitle("Adicionar custo da viabilidade")
+        self.item = item
+        self.setWindowTitle("Editar custo da viabilidade" if item else "Adicionar custo da viabilidade")
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.category = QComboBox()
@@ -63,6 +65,12 @@ class ProjectCostItemForm(QDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(save)
         layout.addLayout(buttons)
+        if item:
+            self.category.setCurrentIndex(self.category.findData(item["category"]))
+            self.description.setText(item["description"])
+            self.quantity.setValue(item["quantity_milli"] / 1000)
+            self.unit.setText(item["unit_label"])
+            self.unit_cost.setValue(item["unit_cost_cents"] / 100)
 
 
 class ProjectQuoteLineForm(QDialog):
@@ -162,15 +170,22 @@ class ProjectWorkspaceDialog(QDialog):
         add_cost = QPushButton("+ Incluir custo")
         add_cost.setObjectName("primary_button")
         add_cost.clicked.connect(self._add_cost)
+        edit_cost = QPushButton("Editar selecionado")
+        edit_cost.clicked.connect(self._edit_cost)
+        template_cost = QPushButton("Estrutura padrão de custos")
+        template_cost.clicked.connect(self._add_cost_template)
         delete_cost = QPushButton("Excluir custo selecionado")
         delete_cost.clicked.connect(self._delete_cost)
         costs_toolbar.addWidget(add_cost)
+        costs_toolbar.addWidget(edit_cost)
+        costs_toolbar.addWidget(template_cost)
         costs_toolbar.addWidget(delete_cost)
         costs_toolbar.addStretch()
         costs_layout.addLayout(costs_toolbar)
         self.costs_table = QTableWidget(0, 5)
         self.costs_table.setHorizontalHeaderLabels(["Categoria", "Descrição", "Qtd.", "Custo unit.", "Total"])
         self._configure_table(self.costs_table)
+        self.costs_table.cellDoubleClicked.connect(lambda *_: self._edit_cost())
         costs_layout.addWidget(self.costs_table, 1)
         self.costs_total = QLabel()
         self.costs_total.setObjectName("page_subtitle")
@@ -375,22 +390,58 @@ class ProjectWorkspaceDialog(QDialog):
         lines.append(f"Preço unitário usado no orçamento: {_money(preview['selected_unit_price_cents'])}")
         self.costs_total.setText("\n".join(lines))
 
+    def _cost_values(self, dialog):
+        return {
+            "category": dialog.category.currentData(),
+            "description": dialog.description.text(),
+            "quantity_milli": round(dialog.quantity.value() * 1000),
+            "unit_label": dialog.unit.text().strip() or "un",
+            "unit_cost_cents": round(dialog.unit_cost.value() * 100),
+        }
+
     def _add_cost(self):
         dialog = ProjectCostItemForm(self)
         if not dialog.exec():
             return
         try:
-            add_project_cost_item(
-                self.project["id"], category=dialog.category.currentData(),
-                description=dialog.description.text(),
-                quantity_milli=round(dialog.quantity.value() * 1000),
-                unit_label=dialog.unit.text().strip() or "un",
-                unit_cost_cents=round(dialog.unit_cost.value() * 100),
-            )
+            add_project_cost_item(self.project["id"], **self._cost_values(dialog))
         except ValueError as error:
             QMessageBox.warning(self, "Custo", str(error))
             return
         self._load_costs()
+
+    def _edit_cost(self):
+        item_id = self._selected_id(self.costs_table)
+        if item_id is None:
+            return
+        item = next(
+            (row for row in list_project_cost_items(self.project["id"])
+             if row["id"] == item_id), None
+        )
+        if not item:
+            return
+        dialog = ProjectCostItemForm(self, item=item)
+        if not dialog.exec():
+            return
+        try:
+            update_project_cost_item(item_id, **self._cost_values(dialog))
+        except ValueError as error:
+            QMessageBox.warning(self, "Custo", str(error))
+            return
+        self._load_costs()
+
+    def _add_cost_template(self):
+        try:
+            inserted = seed_project_cost_template(self.project["id"])
+        except ValueError as error:
+            QMessageBox.warning(self, "Estrutura de custos", str(error))
+            return
+        self._load_costs()
+        QMessageBox.information(
+            self, "Estrutura de custos",
+            f"{inserted} item(ns) padrão adicionado(s). Informe quantidades e custos unitários; "
+            "itens já existentes foram preservados.",
+        )
 
     def _delete_cost(self):
         item_id = self._selected_id(self.costs_table)

@@ -5,6 +5,8 @@ COST_CATEGORIES = {
     "material": "Materiais",
     "labor": "Mão de obra / desenvolvimento",
     "printing": "Impressão / fabricação",
+    "equipment": "Uso de equipamento / depreciação",
+    "energy": "Energia elétrica",
     "finishing": "Acabamento / pintura",
     "prototype": "Protótipos e testes",
     "outsourced": "Serviços terceirizados",

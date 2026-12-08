@@ -12,10 +12,10 @@ def _client_snapshot(connection, client_id):
     if not client_id:
         return None
     row = connection.execute(
-        "SELECT name FROM clients WHERE id=? AND active=1", (client_id,)
+        "SELECT name FROM clients WHERE id=?", (client_id,)
     ).fetchone()
     if row is None:
-        raise ValueError("Cliente não encontrado ou inativo.")
+        raise ValueError("Cliente não encontrado.")
     return row["name"]
 
 

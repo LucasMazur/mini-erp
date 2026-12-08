@@ -160,11 +160,29 @@ def get_project_quote_preview(project_id: int) -> dict:
                 "SELECT * FROM clients WHERE id=?", (project["client_id"],)
             ).fetchone()
         client = dict(row) if row else None
+    cost_items = list_project_cost_items(project_id)
+    itemized_cost = sum(item["total_cost_cents"] for item in cost_items)
+    contingency_bps = int((feasibility or {}).get("contingency_basis_points") or 0)
+    contingency_cost = (itemized_cost * contingency_bps + 5000) // 10000
+    itemized_total = itemized_cost + contingency_cost
+    planned_quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)
+    itemized_unit_cost = (itemized_total * 1000 + planned_quantity // 2) // planned_quantity
+    sale_price = int((feasibility or {}).get("expected_sale_price_cents") or 0)
+    itemized_unit_profit = sale_price - itemized_unit_cost
+    itemized_margin = (
+        (itemized_unit_profit * 10000 + sale_price // 2) // sale_price
+        if sale_price > 0 else None
+    )
     return {
         "project": project, "client": client, "feasibility": feasibility,
         "settings": settings, "lines": lines, "total_cents": total,
         "quote_date": quote_date, "valid_until": valid_until.isoformat(),
-        "cost_items": list_project_cost_items(project_id),
+        "cost_items": cost_items, "itemized_cost_cents": itemized_cost,
+        "itemized_contingency_cents": contingency_cost,
+        "itemized_total_cost_cents": itemized_total,
+        "itemized_unit_cost_cents": itemized_unit_cost,
+        "itemized_unit_profit_cents": itemized_unit_profit,
+        "itemized_margin_basis_points": itemized_margin,
         "attachments": list_project_attachments(project_id),
     }
 

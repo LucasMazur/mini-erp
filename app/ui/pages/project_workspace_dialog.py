@@ -310,7 +310,18 @@ class ProjectWorkspaceDialog(QDialog):
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, row["id"])
                 self.costs_table.setItem(i, col, item)
-        self.costs_total.setText(f"Total de custos detalhados: {_money(total)}")
+        preview = get_project_quote_preview(self.project["id"])
+        feasibility = preview["feasibility"]
+        lines = [f"Custos itemizados: {_money(preview['itemized_cost_cents'])}"]
+        if preview["itemized_contingency_cents"]:
+            lines.append(f"Contingência: {_money(preview['itemized_contingency_cents'])}")
+        lines.append(f"Total de custo estimado: {_money(preview['itemized_total_cost_cents'])}")
+        if feasibility:
+            lines.append(f"Custo estimado por unidade: {_money(preview['itemized_unit_cost_cents'])}")
+            lines.append(f"Resultado estimado por unidade ao preço informado: {_money(preview['itemized_unit_profit_cents'])}")
+            if preview["itemized_margin_basis_points"] is not None:
+                lines.append(f"Margem estimada: {preview['itemized_margin_basis_points'] / 100:.1f}%")
+        self.costs_total.setText("\\n".join(lines))
 
     def _add_cost(self):
         dialog = ProjectCostItemForm(self)

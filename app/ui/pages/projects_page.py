@@ -9,7 +9,10 @@ from app.services.project_service import (
     PROJECT_STATUSES, PROJECT_PRIORITIES,
 )
 from app.services.client_service import list_clients
-from app.ui.pages.client_form import ClientForm\nfrom app.ui.pages.project_workspace_dialog import ProjectWorkspaceDialog\nfrom app.services.project_feasibility_service import (
+from app.ui.pages.client_form import ClientForm
+from app.ui.pages.clients_dialog import ClientsDialog
+from app.ui.pages.project_workspace_dialog import ProjectWorkspaceDialog
+from app.services.project_feasibility_service import (
     calculate_feasibility, get_project_feasibility, save_project_feasibility,
 )
 

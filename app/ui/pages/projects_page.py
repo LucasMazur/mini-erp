@@ -8,7 +8,7 @@ from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
     PROJECT_STATUSES, PROJECT_PRIORITIES,
 )
-from app.services.client_service import list_clients\nfrom app.ui.pages.client_form import ClientForm\nfrom app.services.project_feasibility_service import (
+from app.services.client_service import list_clients\nfrom app.ui.pages.client_form import ClientForm\nfrom app.ui.pages.project_workspace_dialog import ProjectWorkspaceDialog\nfrom app.services.project_feasibility_service import (
     calculate_feasibility, get_project_feasibility, save_project_feasibility,
 )
 
@@ -357,6 +357,10 @@ class ProjectsPage(QWidget):
         self.edit_btn.setEnabled(False)
         self.edit_btn.clicked.connect(self._edit)
         actions.addWidget(self.edit_btn)
+        self.workspace_btn = QPushButton("Arquivos / custos / orçamento")
+        self.workspace_btn.setEnabled(False)
+        self.workspace_btn.clicked.connect(self._workspace)
+        actions.addWidget(self.workspace_btn)
         actions.addStretch()
         layout.addLayout(actions)
         self.table = QTableWidget(0, 7)
@@ -395,7 +399,9 @@ class ProjectsPage(QWidget):
         return self.rows[row] if 0 <= row < len(self.rows) else None
 
     def _update_actions(self):
-        self.edit_btn.setEnabled(self._selected() is not None)
+        selected = self._selected() is not None
+        self.edit_btn.setEnabled(selected)
+        self.workspace_btn.setEnabled(selected)
 
     def _new(self):
         if ProjectForm(self).exec():
@@ -407,3 +413,12 @@ class ProjectsPage(QWidget):
             full = get_project(p["id"])
             if full and ProjectForm(self, full).exec():
                 self.refresh_data()
+
+    def _workspace(self):
+        p = self._selected()
+        if not p:
+            return
+        full = get_project(p["id"])
+        if full:
+            ProjectWorkspaceDialog(full, self).exec()
+            self.refresh_data()

@@ -824,6 +824,72 @@ def initialize_database() -> None:
             )
             """,
         ],
+        21: [
+            """
+            CREATE TABLE clients (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                document TEXT,
+                phone TEXT,
+                email TEXT,
+                address TEXT,
+                notes TEXT,
+                active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            "CREATE INDEX idx_clients_name ON clients(name)",
+            "CREATE INDEX idx_clients_document ON clients(document)",
+            "ALTER TABLE projects ADD COLUMN client_id INTEGER REFERENCES clients(id) ON DELETE RESTRICT",
+            """
+            CREATE TABLE project_attachments (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN ('prototype', 'reference', 'deliverable', 'other')),
+                original_name TEXT NOT NULL,
+                stored_path TEXT NOT NULL,
+                description TEXT,
+                version_label TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_attachments_project ON project_attachments(project_id, category, id)",
+            """
+            CREATE TABLE project_cost_items (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN ('material', 'labor', 'printing', 'finishing', 'prototype', 'outsourced', 'other')),
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_cents >= 0),
+                total_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (total_cost_cents >= 0),
+                notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+            """
+            CREATE TABLE project_quote_settings (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL UNIQUE,
+                quote_number TEXT,
+                quote_date TEXT,
+                valid_days INTEGER NOT NULL DEFAULT 30 CHECK (valid_days > 0),
+                delivery_term TEXT,
+                payment_terms TEXT,
+                warranty_terms TEXT,
+                exclusions TEXT,
+                approved_at TEXT,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+        ],
     }
 
     with get_connection() as connection:

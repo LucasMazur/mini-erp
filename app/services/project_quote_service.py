@@ -219,7 +219,7 @@ def get_project_quote_preview(project_id: int) -> dict:
         "quote_date": quote_date, "valid_until": valid_until.isoformat(),
         "cost_items": cost_items, "itemized_cost_cents": itemized_cost,
         "itemized_contingency_cents": contingency_cost,
-        "itemized_total_cost_cents": itemized_total,
+        "itemized_total_cost_cents": cost_basis,
         "itemized_unit_cost_cents": itemized_unit_cost,
         "suggested_unit_price_cents": suggested_price,
         "selected_unit_price_cents": selected_unit_price,

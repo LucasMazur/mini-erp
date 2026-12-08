@@ -246,9 +246,9 @@ class ProjectForm(QDialog):
         else:
             margin = f'{result["gross_margin_basis_points"] / 100:.1f}%'
         self.feasibility_summary.setText(
-            f"Custo estimado do projeto (único): {project_cost}\\n"
-            f"Custo completo estimado por unidade: {unit_cost}\\n"
-            f"Resultado estimado por unidade: {unit_profit}\\n"
+            f"Custo estimado do projeto (único): {project_cost}\n"
+            f"Custo completo estimado por unidade: {unit_cost}\n"
+            f"Resultado estimado por unidade: {unit_profit}\n"
             f"Margem bruta estimada: {margin}"
         )
 

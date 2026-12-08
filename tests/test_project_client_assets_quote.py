@@ -4,8 +4,8 @@ import app.database.connection as database_connection
 from app.database.initialize import initialize_database
 from app.services.client_service import create_client
 from app.services.project_service import create_project, get_project
-from app.services.project_cost_service import add_project_cost_item
-from app.services.project_quote_service import get_project_quote_preview
+from app.services.project_cost_service import (\n    add_project_cost_item, list_project_cost_items, seed_project_cost_template,\n    update_project_cost_item,\n)
+from app.services.project_quote_service import (\n    add_project_quote_line, get_project_quote_preview,\n)
 
 
 @pytest.fixture
@@ -79,3 +79,40 @@ def test_quote_line_total_uses_thousandths_and_rounds(isolated_database):
 
     assert preview["itemized_cost_cents"] == 1500
     assert preview["suggested_unit_price_cents"] == 2308
+
+def test_standard_cost_template_is_idempotent_and_items_are_editable(isolated_database):
+    project_id = _create_project()
+
+    assert seed_project_cost_template(project_id) == 15
+    assert seed_project_cost_template(project_id) == 0
+
+    item = list_project_cost_items(project_id)[0]
+    update_project_cost_item(
+        item["id"],
+        category=item["category"],
+        description=item["description"],
+        quantity_milli=2000,
+        unit_label=item["unit_label"],
+        unit_cost_cents=1250,
+    )
+    updated = next(
+        row for row in list_project_cost_items(project_id)
+        if row["id"] == item["id"]
+    )
+    assert updated["total_cost_cents"] == 2500
+
+
+def test_adding_commercial_lines_keeps_auto_base_line(isolated_database):
+    project_id = _create_project()
+    add_project_cost_item(
+        project_id, category="material", description="Material",
+        quantity_milli=1000, unit_label="lote", unit_cost_cents=10000,
+    )
+
+    add_project_quote_line(project_id, "Pintura", 1000, "un", 2500)
+    add_project_quote_line(project_id, "Montagem", 1000, "un", 1500)
+    preview = get_project_quote_preview(project_id)
+
+    assert len(preview["lines"]) == 3
+    assert sum(bool(line.get("is_auto")) for line in preview["lines"]) == 1
+    assert preview["total_cents"] == 15385 + 2500 + 1500

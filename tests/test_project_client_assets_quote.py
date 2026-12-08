@@ -88,7 +88,7 @@ def test_quote_line_total_uses_thousandths_and_rounds(isolated_database):
 def test_standard_cost_template_is_idempotent_and_items_are_editable(isolated_database):
     project_id = _create_project()
 
-    assert seed_project_cost_template(project_id) == 15
+    assert seed_project_cost_template(project_id) == 17
     assert seed_project_cost_template(project_id) == 0
 
     item = list_project_cost_items(project_id)[0]
@@ -105,6 +105,12 @@ def test_standard_cost_template_is_idempotent_and_items_are_editable(isolated_da
         if row["id"] == item["id"]
     )
     assert updated["total_cost_cents"] == 2500
+
+    variable_item = next(
+        row for row in list_project_cost_items(project_id)
+        if row["category"] == "variable"
+    )
+    assert "Consumíveis" in variable_item["description"]
 
 
 def test_adding_commercial_lines_keeps_auto_base_line(isolated_database):

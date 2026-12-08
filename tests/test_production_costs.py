@@ -1,5 +1,3 @@
-import sqlite3
-
 import pytest
 
 import app.database.connection as database_connection
@@ -63,7 +61,7 @@ def test_production_total_includes_material_labor_and_variable_costs(production_
         row for row in list_productions() if row["id"] == production_id
     )
 
-    # 10 g/unit at R$10/kg = R$0.10/unit; for 2 units = R$0.20.
+    # 10 g/unit from a 100 g lot costing R$10 = R$1/unit; 2 units = R$2.
     # Labor R$5/unit = R$10; variable cost R$2.50/unit = R$5.
     assert production["labor_cost_cents"] == 1000
     assert production["variable_cost_cents"] == 500

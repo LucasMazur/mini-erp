@@ -262,7 +262,7 @@ class ProductionForm(QDialog):
             else "Estoque insuficiente. Reponha os materiais antes de registrar."
         )
         self.cost_label.setText(
-            f"Custo estimado do lote: {self._format_currency(total_cost)}\\n"
+            f"Custo estimado do lote: {self._format_currency(total_cost)}\n"
             f"Materiais: {self._format_currency(material_cost)}  |  "
             f"Mão de obra: {self._format_currency(labor_cost)}  |  "
             f"Variáveis: {self._format_currency(variable_cost)}"

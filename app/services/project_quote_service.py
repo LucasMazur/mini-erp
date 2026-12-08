@@ -3,24 +3,33 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle, KeepTogether,
+    Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
 from app.database.connection import get_connection
 from app.services.project_service import get_project
 from app.services.project_feasibility_service import get_project_feasibility
-from app.services.project_cost_service import list_project_cost_items, COST_CATEGORIES
+from app.services.project_cost_service import list_project_cost_items
 from app.services.project_attachment_service import list_project_attachments
 
 
 def _money(cents: int) -> str:
     value = int(cents or 0) / 100
     return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _date_br(value: str | None) -> str:
+    if not value:
+        return "—"
+    try:
+        return date.fromisoformat(value).strftime("%d/%m/%Y")
+    except ValueError:
+        return value
 
 
 def _quote_settings(project_id: int) -> dict:
@@ -265,8 +274,8 @@ def generate_project_quote_pdf(project_id: int, output_path: str) -> Path:
     story.append(Paragraph("ORÇAMENTO / PROPOSTA COMERCIAL", styles["QuoteTitle"]))
     story.append(Paragraph(
         f"<b>Proposta:</b> {escape(settings.get('quote_number') or project['code'] + '-ORC')} "
-        f"&nbsp;&nbsp; <b>Data:</b> {data['quote_date']} "
-        f"&nbsp;&nbsp; <b>Validade:</b> até {data['valid_until']}",
+        f"&nbsp;&nbsp; <b>Data:</b> {_date_br(data['quote_date'])} "
+        f"&nbsp;&nbsp; <b>Validade:</b> até {_date_br(data['valid_until'])}",
         styles["SmallText"],
     ))
     story.append(Spacer(1, 4 * mm))
@@ -303,7 +312,7 @@ def generate_project_quote_pdf(project_id: int, output_path: str) -> Path:
                         ("Entregáveis", "deliverables"), ("Prazo", "target_date")):
         value = project.get(key)
         if value:
-            story.append(Paragraph(f"<b>{label}:</b> {escape(str(value))}", styles["SmallText"]))
+            story.append(Paragraph(f"<b>{label}:</b> {escape(_date_br(str(value)) if key == 'target_date' else str(value))}", styles["SmallText"]))
     story.append(Spacer(1, 3 * mm))
 
     story.append(Paragraph("Itens do orçamento", styles["SectionHeading"]))

@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush
 from PySide6.QtWidgets import (
     QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout,
@@ -58,7 +59,7 @@ class ClientsDialog(QDialog):
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, client["id"])
                 if not client["active"]:
-                    item.setForeground(Qt.GlobalColor.gray)
+                    item.setForeground(QBrush(Qt.GlobalColor.gray))
                 self.table.setItem(row, col, item)
 
     def _selected_id(self):

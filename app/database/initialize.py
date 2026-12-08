@@ -936,6 +936,59 @@ def initialize_database() -> None:
             CHECK (is_auto IN (0, 1))
             """,
         ],
+        25: [
+            """
+            ALTER TABLE products
+            ADD COLUMN labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_cost_per_unit_cents >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (variable_cost_per_unit_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN labor_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN variable_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (variable_cost_cents >= 0)
+            """,
+            "DROP INDEX IF EXISTS idx_project_cost_items_project",
+            "ALTER TABLE project_cost_items RENAME TO project_cost_items_old",
+            """
+            CREATE TABLE project_cost_items (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN (
+                    'material', 'labor', 'printing', 'equipment', 'energy',
+                    'variable', 'finishing', 'prototype', 'outsourced', 'other'
+                )),
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_cents >= 0),
+                total_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (total_cost_cents >= 0),
+                notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            """
+            INSERT INTO project_cost_items (
+                id, project_id, category, description, quantity_milli,
+                unit_label, unit_cost_cents, total_cost_cents, notes, created_at
+            )
+            SELECT id, project_id, category, description, quantity_milli,
+                   unit_label, unit_cost_cents, total_cost_cents, notes, created_at
+            FROM project_cost_items_old
+            """,
+            "DROP TABLE project_cost_items_old",
+            "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+        ],
     }
 
     with get_connection() as connection:

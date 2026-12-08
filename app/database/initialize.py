@@ -890,6 +890,38 @@ def initialize_database() -> None:
             )
             """,
         ],
+        22: [
+            """
+            CREATE TABLE project_quote_lines (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_price_cents >= 0),
+                line_total_cents INTEGER NOT NULL DEFAULT 0 CHECK (line_total_cents >= 0),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_quote_lines_project ON project_quote_lines(project_id, id)",
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_name TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_document TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_contact TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_address TEXT
+            """,
+        ],
     }
 
     with get_connection() as connection:

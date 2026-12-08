@@ -201,7 +201,8 @@ GitHub: [@LucasMazur](https://github.com/LucasMazur)
 - Cadastro reutilizável de clientes com CPF/CNPJ, contato, e-mail, endereço e observações.
 - Vínculo do cliente ao projeto, mantendo compatibilidade com projetos antigos que tinham o nome digitado livremente.
 - Área de arquivos do projeto: protótipos, referências, entregáveis e outros arquivos. Os anexos são copiados para `data/projects/<código-do-projeto>/` para manter os arquivos organizados junto ao banco local.
-- Custos itemizados da viabilidade: materiais, mão de obra, impressão, acabamento, protótipos, terceirização e outros custos.
+- Custos itemizados da viabilidade: materiais, mão de obra, impressão, uso/depreciação de equipamento, energia elétrica, acabamento, protótipos, terceirização e outros custos.
+- Estrutura inicial de custos pré-preenchida (modelagem, preparação/testes, material, impressão, equipamento, energia, protótipos, acabamento/pintura, montagem, ferragens, embalagem, terceirização e entrega), com itens editáveis e subtotal automático.
 - Cálculo de custo total, contingência, custo por unidade, preço sugerido por margem bruta e resultado estimado.
 - Itens comerciais editáveis e geração de proposta em PDF com dados do cliente, escopo, prazo, validade, condições comerciais e assinatura.
 - O orçamento usa 30 dias de validade por padrão. A marca/empresa, dados comerciais, margem e condições podem ser configurados por projeto.

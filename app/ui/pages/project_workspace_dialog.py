@@ -286,12 +286,12 @@ class ProjectWorkspaceDialog(QDialog):
         path = item.data(Qt.ItemDataRole.UserRole + 1) if item else None
         if not path:
             self.file_preview.setPixmap(QPixmap())
-            self.file_preview.setText("Selecione uma foto para pré-visualizar.\\nDuplo clique abre arquivos de outros tipos.")
+            self.file_preview.setText("Selecione uma foto para pré-visualizar.\nDuplo clique abre arquivos de outros tipos.")
             return
         pixmap = QPixmap(path)
         if pixmap.isNull():
             self.file_preview.setPixmap(QPixmap())
-            self.file_preview.setText("Este arquivo não possui pré-visualização de imagem.\\nDuplo clique para abrir.")
+            self.file_preview.setText("Este arquivo não possui pré-visualização de imagem.\nDuplo clique para abrir.")
             return
         self.file_preview.setText("")
         self.file_preview.setPixmap(

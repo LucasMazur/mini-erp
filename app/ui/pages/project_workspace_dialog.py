@@ -186,6 +186,11 @@ class ProjectWorkspaceDialog(QDialog):
         self.valid_days.setDecimals(0)
         self.valid_days.setRange(1, 3650)
         self.valid_days.setValue(30)
+        self.target_margin = QDoubleSpinBox()
+        self.target_margin.setRange(0, 99.9)
+        self.target_margin.setDecimals(1)
+        self.target_margin.setSuffix(" %")
+        self.target_margin.setValue(35.0)
         self.delivery = QLineEdit()
         self.delivery.setPlaceholderText("Prazo ou data prevista")
         self.payment = QLineEdit()
@@ -200,6 +205,7 @@ class ProjectWorkspaceDialog(QDialog):
         quote_form.addRow("Número da proposta", self.quote_number)
         quote_form.addRow("Data da proposta", self.quote_date)
         quote_form.addRow("Validade (dias)", self.valid_days)
+        quote_form.addRow("Margem bruta alvo", self.target_margin)
         quote_form.addRow("Prazo de entrega", self.delivery)
         quote_form.addRow("Condições de pagamento", self.payment)
         quote_form.addRow("Garantia", self.warranty)
@@ -212,6 +218,9 @@ class ProjectWorkspaceDialog(QDialog):
         delete_line.clicked.connect(self._delete_quote_line)
         line_toolbar.addWidget(add_line)
         line_toolbar.addWidget(delete_line)
+        refresh_quote = QPushButton("Atualizar cálculo")
+        refresh_quote.clicked.connect(self._refresh_quote_calculation)
+        line_toolbar.addWidget(refresh_quote)
         line_toolbar.addStretch()
         quote_layout.addLayout(line_toolbar)
         self.quote_table = QTableWidget(0, 4)
@@ -321,6 +330,8 @@ class ProjectWorkspaceDialog(QDialog):
             lines.append(f"Resultado estimado por unidade ao preço informado: {_money(preview['itemized_unit_profit_cents'])}")
             if preview["itemized_margin_basis_points"] is not None:
                 lines.append(f"Margem estimada: {preview['itemized_margin_basis_points'] / 100:.1f}%")
+        lines.append(f"Preço unitário sugerido pela margem alvo: {_money(preview['suggested_unit_price_cents'])}")
+        lines.append(f"Preço unitário usado no orçamento: {_money(preview['selected_unit_price_cents'])}")
         self.costs_total.setText("\\n".join(lines))
 
     def _add_cost(self):
@@ -360,6 +371,10 @@ class ProjectWorkspaceDialog(QDialog):
         self.quote_number.setText(settings.get("quote_number") or f"{self.project['code']}-ORC")
         self.quote_date.setDate(QDate.fromString(preview["quote_date"], "yyyy-MM-dd"))
         self.valid_days.setValue(settings.get("valid_days") or 30)
+        self.target_margin.setValue(
+            (settings.get("target_margin_basis_points")
+             if settings.get("target_margin_basis_points") is not None else 3500) / 100
+        )
         self.delivery.setText(settings.get("delivery_term") or (
             f"Data prevista: {self.project['target_date']}" if self.project.get("target_date") else ""
         ))
@@ -421,7 +436,16 @@ class ProjectWorkspaceDialog(QDialog):
             payment_terms=self.payment.text(),
             warranty_terms=self.warranty.text(),
             exclusions=self.exclusions.toPlainText(),
+            target_margin_basis_points=round(self.target_margin.value() * 100),
         )
+
+    def _refresh_quote_calculation(self):
+        try:
+            self._save_quote_settings()
+            self._load_quote_lines()
+            self._load_costs()
+        except Exception as error:
+            QMessageBox.warning(self, "Cálculo do orçamento", str(error))
 
     def _export_quote(self):
         self._save_quote_settings()

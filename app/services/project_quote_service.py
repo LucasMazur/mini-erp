@@ -74,6 +74,31 @@ def add_project_quote_line(project_id: int, description: str, quantity_milli: in
     if quantity_milli <= 0 or unit_price_cents < 0:
         raise ValueError("Quantidade ou preço inválido.")
     total = (quantity_milli * unit_price_cents + 500) // 1000
+    # Preserve the automatically generated base quote line when adding a
+    # second commercial item. The first manual line should supplement it.
+    with get_connection() as connection:
+        existing = connection.execute(
+            "SELECT 1 FROM project_quote_lines WHERE project_id=? LIMIT 1",
+            (project_id,),
+        ).fetchone()
+    if existing is None:
+        project = get_project(project_id)
+        feasibility = get_project_feasibility(project_id)
+        if not project:
+            raise ValueError("Projeto não encontrado.")
+        if feasibility and feasibility.get("expected_sale_price_cents"):
+            base_quantity = int(feasibility.get("planned_quantity_milli") or 1000)
+            base_price = int(feasibility["expected_sale_price_cents"])
+            base_total = (base_quantity * base_price + 500) // 1000
+            with get_connection() as connection:
+                connection.execute(
+                    """INSERT INTO project_quote_lines
+                    (project_id, description, quantity_milli, unit_label,
+                     unit_price_cents, line_total_cents)
+                    VALUES (?, ?, ?, ?, ?, ?)""",
+                    (project_id, f"Desenvolvimento e fabricação: {project['name']}",
+                     base_quantity, "un", base_price, base_total),
+                )
     with get_connection() as connection:
         cursor = connection.execute(
             """INSERT INTO project_quote_lines

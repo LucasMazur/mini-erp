@@ -929,6 +929,13 @@ def initialize_database() -> None:
             CHECK (target_margin_basis_points >= 0 AND target_margin_basis_points < 10000)
             """,
         ],
+        24: [
+            """
+            ALTER TABLE project_quote_lines
+            ADD COLUMN is_auto INTEGER NOT NULL DEFAULT 0
+            CHECK (is_auto IN (0, 1))
+            """,
+        ],
     }
 
     with get_connection() as connection:

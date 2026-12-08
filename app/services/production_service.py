@@ -128,7 +128,9 @@ def _validate_production_data(
 
     product = connection.execute(
         """
-        SELECT id, name
+        SELECT id, name,
+               labor_cost_per_unit_cents,
+               variable_cost_per_unit_cents
         FROM products
         WHERE id = ? AND active = 1
         """,
@@ -313,10 +315,12 @@ def register_production(
                 recipe_name_snapshot,
                 recipe_version_number,
                 quantity_milli,
+                labor_cost_cents,
+                variable_cost_cents,
                 total_cost_cents,
                 notes
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             """,
             (
                 product_id,
@@ -326,6 +330,8 @@ def register_production(
                 data["recipe"]["name"],
                 data["version"]["version_number"],
                 quantity * 1_000_000,
+                int(data["product"]["labor_cost_per_unit_cents"] or 0) * quantity,
+                int(data["product"]["variable_cost_per_unit_cents"] or 0) * quantity,
                 notes.strip() if notes and notes.strip() else None,
             ),
         )
@@ -379,13 +385,25 @@ def register_production(
                 ),
             )
 
+        labor_cost_cents = (
+            int(data["product"]["labor_cost_per_unit_cents"] or 0) * quantity
+        )
+        variable_cost_cents = (
+            int(data["product"]["variable_cost_per_unit_cents"] or 0) * quantity
+        )
+        total_cost_cents += labor_cost_cents + variable_cost_cents
+
         connection.execute(
             """
             UPDATE productions
-            SET total_cost_cents = ?
+            SET total_cost_cents = ?, labor_cost_cents = ?,
+                variable_cost_cents = ?
             WHERE id = ?
             """,
-            (total_cost_cents, production_id),
+            (
+                total_cost_cents, labor_cost_cents,
+                variable_cost_cents, production_id,
+            ),
         )
 
         _register_stock_movement(
@@ -513,6 +531,8 @@ def list_productions():
                 recipe_version_number,
                 quantity_milli,
                 total_cost_cents,
+                labor_cost_cents,
+                variable_cost_cents,
                 occurred_at,
                 notes,
                 CASE

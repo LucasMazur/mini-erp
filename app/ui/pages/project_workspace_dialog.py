@@ -1,5 +1,5 @@
 from PySide6.QtCore import QDate, Qt, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QComboBox, QDateEdit, QDialog, QDoubleSpinBox, QFileDialog,
     QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
@@ -134,7 +134,17 @@ class ProjectWorkspaceDialog(QDialog):
         self.files_table.setHorizontalHeaderLabels(["Tipo", "Arquivo", "Versão", "Descrição", "Adicionado"])
         self._configure_table(self.files_table)
         self.files_table.cellDoubleClicked.connect(lambda *_: self._open_file())
-        files_layout.addWidget(self.files_table, 1)
+        self.files_table.itemSelectionChanged.connect(self._preview_file)
+        files_content = QHBoxLayout()
+        files_content.addWidget(self.files_table, 1)
+        self.file_preview = QLabel("Selecione uma foto para pré-visualizar.\nDuplo clique abre arquivos de outros tipos.")
+        self.file_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.file_preview.setWordWrap(True)
+        self.file_preview.setMinimumWidth(230)
+        self.file_preview.setMinimumHeight(280)
+        self.file_preview.setObjectName("project_file_preview")
+        files_content.addWidget(self.file_preview)
+        files_layout.addLayout(files_content, 1)
         file_actions = QHBoxLayout()
         open_file = QPushButton("Abrir arquivo selecionado")
         open_file.clicked.connect(self._open_file)
@@ -268,6 +278,29 @@ class ProjectWorkspaceDialog(QDialog):
                     item.setData(Qt.ItemDataRole.UserRole, row["id"])
                 self.files_table.setItem(i, col, item)
             self.files_table.item(i, 1).setData(Qt.ItemDataRole.UserRole + 1, str(row["absolute_path"]))
+        self._preview_file()
+
+    def _preview_file(self):
+        row = self.files_table.currentRow()
+        item = self.files_table.item(row, 1) if row >= 0 else None
+        path = item.data(Qt.ItemDataRole.UserRole + 1) if item else None
+        if not path:
+            self.file_preview.setPixmap(QPixmap())
+            self.file_preview.setText("Selecione uma foto para pré-visualizar.\\nDuplo clique abre arquivos de outros tipos.")
+            return
+        pixmap = QPixmap(path)
+        if pixmap.isNull():
+            self.file_preview.setPixmap(QPixmap())
+            self.file_preview.setText("Este arquivo não possui pré-visualização de imagem.\\nDuplo clique para abrir.")
+            return
+        self.file_preview.setText("")
+        self.file_preview.setPixmap(
+            pixmap.scaled(
+                self.file_preview.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
 
     def _add_file(self):
         path, _ = QFileDialog.getOpenFileName(self, "Selecionar protótipo ou referência")

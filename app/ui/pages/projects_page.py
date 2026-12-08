@@ -8,7 +8,7 @@ from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
     PROJECT_STATUSES, PROJECT_PRIORITIES,
 )
-from app.services.client_service import list_clients
+from app.services.client_service import get_client, list_clients
 from app.ui.pages.client_form import ClientForm
 from app.ui.pages.clients_dialog import ClientsDialog
 from app.ui.pages.project_workspace_dialog import ProjectWorkspaceDialog
@@ -180,8 +180,16 @@ class ProjectForm(QDialog):
     def _load_clients(self, selected_id=None):
         self.client_link.clear()
         self.client_link.addItem("— Sem cliente cadastrado —", None)
-        for client in list_clients():
-            self.client_link.addItem(f"{client['code']} • {client['name']}", client["id"])
+        clients = list_clients()
+        if selected_id is not None and not any(c["id"] == selected_id for c in clients):
+            inactive_client = get_client(selected_id)
+            if inactive_client:
+                clients.append(inactive_client)
+        for client in clients:
+            inactive = " [INATIVO]" if not client["active"] else ""
+            self.client_link.addItem(
+                f"{client['code']} • {client['name']}{inactive}", client["id"]
+            )
         if selected_id is not None:
             index = self.client_link.findData(selected_id)
             if index >= 0:

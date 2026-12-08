@@ -154,7 +154,7 @@ class ProductionsPage(QWidget):
             "Estornar produção",
             (
                 f"Deseja estornar a produção #{production_id} de "
-                f"{quantity} unidade(s) de '{product_name}'?\\n\\n"
+                f"{quantity} unidade(s) de '{product_name}'?\n\n"
                 "Os materiais consumidos voltarão ao estoque e os "
                 "produtos acabados desta produção serão retirados do estoque. "
                 "O histórico será preservado como estornado."

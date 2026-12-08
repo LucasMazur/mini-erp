@@ -48,6 +48,8 @@ def test_db(tmp_path, monkeypatch):
                 active INTEGER NOT NULL DEFAULT 1,
                 notes TEXT,
                 image_path TEXT,
+                labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
+                variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES categories(id),
                 FOREIGN KEY (stock_unit_id) REFERENCES units(id)
@@ -83,6 +85,8 @@ def test_create_product(test_db):
     assert product["category_id"] == 1
     assert product["stock_unit_id"] == 1
     assert product["sale_price_cents"] == 3500
+    assert product["labor_cost_per_unit_cents"] == 0
+    assert product["variable_cost_per_unit_cents"] == 0
     assert product["unit_symbol"] == "un"
 
 
@@ -204,3 +208,17 @@ def test_deactivate_product(test_db):
     assert product_service.get_product(product_id)["active"] == 0
     assert product_service.list_products() == []
     assert len(product_service.list_products(include_inactive=True)) == 1
+
+
+def test_create_product_with_labor_and_variable_costs(test_db):
+    product_id = product_service.create_product(
+        name="Brinco com custos",
+        stock_unit_id=1,
+        labor_cost_per_unit_cents=450,
+        variable_cost_per_unit_cents=125,
+    )
+
+    product = product_service.get_product(product_id)
+
+    assert product["labor_cost_per_unit_cents"] == 450
+    assert product["variable_cost_per_unit_cents"] == 125

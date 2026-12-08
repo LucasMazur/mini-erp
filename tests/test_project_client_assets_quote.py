@@ -4,8 +4,13 @@ import app.database.connection as database_connection
 from app.database.initialize import initialize_database
 from app.services.client_service import create_client
 from app.services.project_service import create_project, get_project
-from app.services.project_cost_service import (\n    add_project_cost_item, list_project_cost_items, seed_project_cost_template,\n    update_project_cost_item,\n)
-from app.services.project_quote_service import (\n    add_project_quote_line, get_project_quote_preview,\n)
+from app.services.project_cost_service import (
+    add_project_cost_item, list_project_cost_items, seed_project_cost_template,
+    update_project_cost_item,
+)
+from app.services.project_quote_service import (
+    add_project_quote_line, get_project_quote_preview,
+)
 
 
 @pytest.fixture

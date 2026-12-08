@@ -325,14 +325,13 @@ class ProjectWorkspaceDialog(QDialog):
         if preview["itemized_contingency_cents"]:
             lines.append(f"Contingência: {_money(preview['itemized_contingency_cents'])}")
         lines.append(f"Total de custo estimado: {_money(preview['itemized_total_cost_cents'])}")
-        if feasibility:
-            lines.append(f"Custo estimado por unidade: {_money(preview['itemized_unit_cost_cents'])}")
-            lines.append(f"Resultado estimado por unidade ao preço informado: {_money(preview['itemized_unit_profit_cents'])}")
-            if preview["itemized_margin_basis_points"] is not None:
-                lines.append(f"Margem estimada: {preview['itemized_margin_basis_points'] / 100:.1f}%")
+        lines.append(f"Custo estimado por unidade: {_money(preview['itemized_unit_cost_cents'])}")
+        lines.append(f"Resultado estimado por unidade ao preço usado: {_money(preview['itemized_unit_profit_cents'])}")
+        if preview["itemized_margin_basis_points"] is not None:
+            lines.append(f"Margem estimada: {preview['itemized_margin_basis_points'] / 100:.1f}%")
         lines.append(f"Preço unitário sugerido pela margem alvo: {_money(preview['suggested_unit_price_cents'])}")
         lines.append(f"Preço unitário usado no orçamento: {_money(preview['selected_unit_price_cents'])}")
-        self.costs_total.setText("\\n".join(lines))
+        self.costs_total.setText("\n".join(lines))
 
     def _add_cost(self):
         dialog = ProjectCostItemForm(self)

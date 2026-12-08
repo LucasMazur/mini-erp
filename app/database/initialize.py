@@ -861,7 +861,7 @@ def initialize_database() -> None:
             CREATE TABLE project_cost_items (
                 id INTEGER PRIMARY KEY,
                 project_id INTEGER NOT NULL,
-                category TEXT NOT NULL CHECK (category IN ('material', 'labor', 'printing', 'finishing', 'prototype', 'outsourced', 'other')),
+                category TEXT NOT NULL CHECK (category IN ('material', 'labor', 'printing', 'equipment', 'energy', 'finishing', 'prototype', 'outsourced', 'other')),
                 description TEXT NOT NULL,
                 quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
                 unit_label TEXT NOT NULL DEFAULT 'un',

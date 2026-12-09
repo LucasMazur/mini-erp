@@ -216,3 +216,16 @@ Na tela **Projetos**, cadastre ou selecione um cliente, salve o projeto e abra *
 - O custo total registrado no lote e o valor financeiro de entrada no estoque do produto acabado incluem os três componentes. A tela de histórico de produção também exibe mão de obra e variáveis em colunas próprias.
 - Os valores são copiados para o registro de produção no momento do lançamento. Alterar o cadastro do produto afeta as próximas produções, não reescreve o histórico.
 - Para projetos personalizados, a viabilidade possui itens editáveis de mão de obra, energia e custos variáveis. Todos os itens preenchidos entram no custo do orçamento.
+
+
+## Ambiente de testes (banco separado)
+
+O banco oficial é `data/mini_erp.db`. Para proteger os dados reais, os testes automatizados iniciam com `MINI_ERP_ENV=test` (configurado em `tests/conftest.py`) e usam `data/mini_erp_test.db`.
+
+Para abrir o aplicativo em modo de teste, use:
+
+```powershell
+python -m app.main --test
+```
+
+A janela identifica visualmente o ambiente de teste. Para operação normal, execute `python -m app.main`, que usa o banco oficial.

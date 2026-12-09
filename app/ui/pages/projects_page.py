@@ -89,39 +89,6 @@ class ProjectComponentForm(QDialog):
         value = cents / 100
         return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-    def _refresh_primary_material_info(self, *_):
-        material_id = self.filament_material.currentData()
-        material = next(
-            (item for item in list_materials() if item["id"] == material_id),
-            None,
-        )
-        if not material:
-            self.primary_material_info.setText("Custo médio: selecione uma matéria-prima")
-            return
-        valuation = get_stock_valuation("material", int(material_id))
-        unit_cost_cents = round(
-            float(valuation["average_cost_cents_per_milli"]) * 1000
-        )
-        symbol = material.get("unit_symbol") or "un"
-        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
-            self.primary_material_info.setText(
-                "Sem custo médio válido no estoque. Registre uma compra desse material."
-            )
-        else:
-            self.primary_material_info.setText(
-                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol}"
-            )
-
-    def _refresh_global_costs_info(self):
-        settings = get_cost_settings()
-        labor = self._format_brl(settings["labor_rate_per_hour_cents"])
-        energy = self._format_brl(settings["electricity_rate_per_kwh_cents"])
-        self.global_costs_info.setText(
-            f"Mão de obra: {labor}/h • Energia: {energy}/kWh • "
-            f"Potência: {settings['machine_power_watts']} W. "
-            "Depreciação, manutenção e perdas também vêm de ⚙ Custos."
-        )
-
     def _update_material_info(self, *_):
         material_id = self.material.currentData()
         material = self.materials.get(material_id)
@@ -412,6 +379,39 @@ class ProjectForm(QDialog):
     def _format_brl(cents):
         value = cents / 100
         return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def _refresh_primary_material_info(self, *_):
+        material_id = self.filament_material.currentData()
+        material = next(
+            (item for item in list_materials() if item["id"] == material_id),
+            None,
+        )
+        if not material:
+            self.primary_material_info.setText("Custo médio: selecione uma matéria-prima")
+            return
+        valuation = get_stock_valuation("material", int(material_id))
+        unit_cost_cents = round(
+            float(valuation["average_cost_cents_per_milli"]) * 1000
+        )
+        symbol = material.get("unit_symbol") or "un"
+        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
+            self.primary_material_info.setText(
+                "Sem custo médio válido no estoque. Registre uma compra desse material."
+            )
+        else:
+            self.primary_material_info.setText(
+                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol}"
+            )
+
+    def _refresh_global_costs_info(self):
+        settings = get_cost_settings()
+        labor = self._format_brl(settings["labor_rate_per_hour_cents"])
+        energy = self._format_brl(settings["electricity_rate_per_kwh_cents"])
+        self.global_costs_info.setText(
+            f"Mão de obra: {labor}/h • Energia: {energy}/kWh • "
+            f"Potência: {settings['machine_power_watts']} W. "
+            "Depreciação, manutenção e perdas também vêm de ⚙ Custos."
+        )
 
     def _component_values(self):
         return [

@@ -24,7 +24,7 @@ from app.services.material_service import list_materials
 from app.services.stock_service import get_stock_valuation
 from app.services.project_launch_service import (
     APPROVAL_APPROVED, APPROVAL_NOT_APPROVED, get_project_launch_status,
-    launch_approved_project, set_project_approval,
+    is_project_approval_current, launch_approved_project, set_project_approval,
 )
 from app.services.cost_settings_service import get_cost_settings
 
@@ -677,11 +677,19 @@ class ProjectForm(QDialog):
         label = f"Aprovação: {labels.get(state['approval_status'], 'Pendente')}"
         if product_linked:
             label += " • Produto e receita já lançados"
+        approval_current = (
+            is_project_approval_current(self.project["id"])
+            if state["approval_status"] == APPROVAL_APPROVED and not product_linked
+            else False
+        )
+        if state["approval_status"] == APPROVAL_APPROVED and not product_linked and not approval_current:
+            label = "Aprovação desatualizada • aprove novamente"
         self.approval_label.setText(label)
         self.approve_button.setEnabled(not product_linked)
         self.not_approved_button.setEnabled(not product_linked)
         self.launch_button.setEnabled(
-            state["approval_status"] == APPROVAL_APPROVED and not product_linked
+            state["approval_status"] == APPROVAL_APPROVED
+            and not product_linked and approval_current
         )
 
     def _set_approval(self, status):
@@ -718,6 +726,7 @@ class ProjectForm(QDialog):
                 f"Preço sugerido: {self._format_brl(result['sale_price_cents'])}",
             )
         except (ValueError, KeyError) as error:
+            self._update_approval_ui()
             QMessageBox.warning(self, "Não foi possível lançar", str(error))
 
     def _save(self):

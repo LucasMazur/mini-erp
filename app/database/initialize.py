@@ -1039,6 +1039,42 @@ def initialize_database() -> None:
             CHECK (other_variable_cost_cents >= 0)
             """,
         ],
+        28: [
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN filament_material_id INTEGER REFERENCES materials(id) ON DELETE RESTRICT
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN piece_weight_grams_milli INTEGER NOT NULL DEFAULT 0
+            CHECK (piece_weight_grams_milli >= 0)
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (machine_minutes_milli_per_unit >= 0)
+            """,
+            """
+            CREATE TABLE project_material_components (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                material_id INTEGER NOT NULL,
+                quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+                unit_cost_override_cents INTEGER
+                    CHECK (unit_cost_override_cents IS NULL OR unit_cost_override_cents >= 0),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT,
+                FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_material_components_project ON project_material_components(project_id, id)",
+        ],
+        ],
     }
 
     with get_connection() as connection:

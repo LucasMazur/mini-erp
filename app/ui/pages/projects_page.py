@@ -385,7 +385,7 @@ class ProjectForm(QDialog):
             {
                 "material_id": item["material_id"],
                 "quantity_milli": item["quantity_milli"],
-                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+                "unit_cost_override_cents": None,
             }
             for item in self.components
         ]
@@ -409,10 +409,15 @@ class ProjectForm(QDialog):
                 component_costs[row]["cost_cents"]
                 if row < len(component_costs) else 0
             )
+            valuation = get_stock_valuation("material", int(component["material_id"]))
+            unit_cost_cents = round(
+                float(valuation["average_cost_cents_per_milli"]) * 1000
+            )
             values = [
                 material.get("name", "Material"),
                 f"{quantity:g}",
                 material.get("unit_symbol") or "un",
+                self._format_brl(unit_cost_cents),
                 self._format_brl(cost_cents),
             ]
             for col, value in enumerate(values):
@@ -430,10 +435,7 @@ class ProjectForm(QDialog):
         item = {
             "material_id": int(material_id),
             "quantity_milli": round(dialog.quantity.value() * 1000),
-            "unit_cost_override_cents": (
-                round(dialog.manual_cost.value() * 100)
-                if dialog.manual_cost_enabled.isChecked() else None
-            ),
+            "unit_cost_override_cents": None,
         }
         self.components.append(item)
         self._refresh_components_table()
@@ -450,10 +452,10 @@ class ProjectForm(QDialog):
         values.update({
             "labor_hours_milli": round(self.estimate_hours.value() * 1000),
             "hourly_rate_cents": round(self.hourly_rate.value() * 100),
-            "contingency_basis_points": round(self.contingency.value() * 100),
+            "contingency_basis_points": 0,
             "manufacturing_unit_cost_cents": 0,
             "planned_quantity_milli": round(self.planned_quantity.value() * 1000),
-            "expected_sale_price_cents": round(self.sale_price.value() * 100),
+            "expected_sale_price_cents": 0,
             "filament_material_id": self.filament_material.currentData(),
             "piece_weight_grams_milli": round(self.piece_weight.value() * 1000),
             "labor_minutes_milli_per_unit": round(self.labor_minutes.value() * 1000),
@@ -464,18 +466,15 @@ class ProjectForm(QDialog):
 
     def _has_feasibility_input(self):
         values = self._feasibility_values()
-        return bool(self.components or values.get("filament_material_id")
+        return bool(
+            self.components or values.get("filament_material_id")
             or values["piece_weight_grams_milli"]
             or values["labor_minutes_milli_per_unit"]
             or values["machine_minutes_milli_per_unit"]
             or values["labor_hours_milli"]
-            or values["project_materials_cents"]
-            or values["prototype_cost_cents"]
-            or values["outsourced_cost_cents"]
-            or values["other_project_cost_cents"]
-            or values["contingency_basis_points"]
-            or values["expected_sale_price_cents"]
-            or values["notes"])
+            or values["planned_quantity_milli"] != 1000
+            or values["notes"]
+        )
 
     def _update_feasibility_summary(self, *_):
         values = self._feasibility_values()

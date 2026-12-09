@@ -988,6 +988,29 @@ def initialize_database() -> None:
             """,
             "DROP TABLE project_cost_items_old",
             "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+        26: [
+            """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL
+            )
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (machine_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN other_variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (other_variable_cost_per_unit_cents >= 0)
+            """,
+        ],
         ],
     }
 

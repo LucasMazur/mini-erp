@@ -226,11 +226,14 @@ class ProjectForm(QDialog):
         self.piece_weight.setSuffix(" g")
         self.piece_weight.setToolTip("Peso estimado de filamento utilizado em uma peça.")
         feasibility_form.addRow("Matéria-prima principal", self.filament_material)
+        self.primary_material_info = QLabel("Custo médio: selecione uma matéria-prima")
+        self.primary_material_info.setWordWrap(True)
+        feasibility_form.addRow("Custo da matéria-prima", self.primary_material_info)
         feasibility_form.addRow("Peso da peça", self.piece_weight)
 
-        self.components_table = QTableWidget(0, 4)
+        self.components_table = QTableWidget(0, 5)
         self.components_table.setHorizontalHeaderLabels(
-            ["Componente / ferragem", "Qtd. por peça", "Unidade", "Custo estimado"]
+            ["Componente / ferragem", "Qtd. por peça", "Unidade", "Custo unitário", "Custo por peça"]
         )
         self.components_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.components_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -270,19 +273,15 @@ class ProjectForm(QDialog):
         self.hourly_rate.setReadOnly(True)
         self.hourly_rate.setToolTip("Valor configurado em ⚙ Custos no menu principal.")
         feasibility_form.addRow("Valor global da mão de obra", self.hourly_rate)
-        self.contingency = QDoubleSpinBox()
-        self.contingency.setRange(0, 100)
-        self.contingency.setDecimals(1)
-        self.contingency.setSuffix(" %")
-        self.contingency.setSingleStep(1)
-        feasibility_form.addRow("Reserva de contingência", self.contingency)
+        self.global_costs_info = QLabel()
+        self.global_costs_info.setWordWrap(True)
+        self.global_costs_info.setObjectName("page_subtitle")
+        feasibility_form.addRow("Custos globais do sistema", self.global_costs_info)
         self.planned_quantity = QDoubleSpinBox()
         self.planned_quantity.setRange(0.001, 999999)
         self.planned_quantity.setDecimals(3)
         self.planned_quantity.setValue(1)
         feasibility_form.addRow("Quantidade do orçamento", self.planned_quantity)
-        self.sale_price = self._money_spin()
-        feasibility_form.addRow("Preço manual por unidade (opcional)", self.sale_price)
         self.feasibility_notes = QTextEdit()
         self.feasibility_notes.setPlaceholderText(
             "Premissas, acabamento, pintura, riscos, observações..."
@@ -306,11 +305,13 @@ class ProjectForm(QDialog):
         }
         for spin in (
             self.estimate_hours, self.labor_minutes, self.machine_minutes,
-            self.piece_weight, self.contingency, self.planned_quantity,
-            self.sale_price,
+            self.piece_weight, self.planned_quantity,
         ):
             spin.valueChanged.connect(self._update_feasibility_summary)
+        self.filament_material.currentIndexChanged.connect(self._refresh_primary_material_info)
         self.filament_material.currentIndexChanged.connect(self._update_feasibility_summary)
+        self._refresh_primary_material_info()
+        self._refresh_global_costs_info()
         self._update_feasibility_summary()
 
         buttons = QHBoxLayout()
@@ -318,6 +319,21 @@ class ProjectForm(QDialog):
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
         buttons.addWidget(cancel)
+        self.approval_label = QLabel("Aprovação: pendente")
+        self.approval_label.setObjectName("page_subtitle")
+        feasibility_layout.addWidget(self.approval_label)
+        approval_actions = QHBoxLayout()
+        self.approve_button = QPushButton("Aprovar projeto")
+        self.approve_button.clicked.connect(lambda: self._set_approval(APPROVAL_APPROVED))
+        self.not_approved_button = QPushButton("Não aprovado")
+        self.not_approved_button.clicked.connect(lambda: self._set_approval(APPROVAL_NOT_APPROVED))
+        self.launch_button = QPushButton("Lançar produto + receita")
+        self.launch_button.setObjectName("primary_button")
+        self.launch_button.clicked.connect(self._launch_product_recipe)
+        approval_actions.addWidget(self.approve_button)
+        approval_actions.addWidget(self.not_approved_button)
+        approval_actions.addWidget(self.launch_button)
+        feasibility_layout.addLayout(approval_actions)
         save = QPushButton("Salvar projeto")
         save.setObjectName("primary_button")
         save.clicked.connect(self._save)

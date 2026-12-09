@@ -271,9 +271,9 @@ class ProjectForm(QDialog):
         self.estimate_hours.setDecimals(2)
         self.estimate_hours.setSingleStep(0.5)
         feasibility_form.addRow("Modelagem / desenvolvimento (h)", self.estimate_hours)
-        self.hourly_rate = self._money_spin()
-        self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
-        self.hourly_rate.setReadOnly(True)
+        self.hourly_rate = QLabel(
+            f"{self._format_brl(get_cost_settings()['labor_rate_per_hour_cents'])} / hora"
+        )
         self.hourly_rate.setToolTip("Valor configurado em ⚙ Custos no menu principal.")
         feasibility_form.addRow("Valor global da mão de obra", self.hourly_rate)
         self.global_costs_info = QLabel()
@@ -369,16 +369,6 @@ class ProjectForm(QDialog):
         dialog = ClientForm(self)
         if dialog.exec() and dialog.client_id:
             self._load_clients(dialog.client_id)
-
-    @staticmethod
-    def _money_spin():
-        spin = QDoubleSpinBox()
-        spin.setRange(0, 99999999.99)
-        spin.setDecimals(2)
-        spin.setPrefix("R$ ")
-        spin.setGroupSeparatorShown(True)
-        spin.setSingleStep(10)
-        return spin
 
     @staticmethod
     def _format_brl(cents):
@@ -489,7 +479,7 @@ class ProjectForm(QDialog):
         values = dict(self._legacy_feasibility_values)
         values.update({
             "labor_hours_milli": round(self.estimate_hours.value() * 1000),
-            "hourly_rate_cents": round(self.hourly_rate.value() * 100),
+            "hourly_rate_cents": get_cost_settings()["labor_rate_per_hour_cents"],
             "contingency_basis_points": 0,
             "manufacturing_unit_cost_cents": 0,
             "planned_quantity_milli": round(self.planned_quantity.value() * 1000),
@@ -598,7 +588,6 @@ class ProjectForm(QDialog):
         estimate = get_project_feasibility(p["id"])
         if estimate:
             self.estimate_hours.setValue(estimate["labor_hours_milli"] / 1000)
-            self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
             self.planned_quantity.setValue(estimate["planned_quantity_milli"] / 1000)
             self.piece_weight.setValue(estimate.get("piece_weight_grams_milli", 0) / 1000)
             self.labor_minutes.setValue(estimate.get("labor_minutes_milli_per_unit", 0) / 1000)

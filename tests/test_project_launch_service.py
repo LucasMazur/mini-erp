@@ -5,6 +5,7 @@ from app.database.initialize import initialize_database
 from app.services.project_service import create_project, get_project
 from app.services.project_feasibility_service import save_project_feasibility
 from app.services.project_composition_service import save_project_components
+from app.services import project_launch_service
 from app.services.project_launch_service import (
     APPROVAL_APPROVED, APPROVAL_NOT_APPROVED,
     launch_approved_project, set_project_approval,
@@ -126,3 +127,18 @@ def test_changed_stock_cost_requires_reapproval(project_launch_db):
 
     with pytest.raises(ValueError, match="mudaram após a aprovação"):
         launch_approved_project(project_id)
+
+def test_approval_can_be_recorded_when_material_stock_is_empty(
+    project_launch_db, monkeypatch
+):
+    monkeypatch.setattr(
+        project_launch_service,
+        "get_stock_valuation",
+        lambda item_type, material_id: {
+            "quantity_milli": 0,
+            "value_cents": 0,
+            "average_cost_cents_per_milli": 0,
+        },
+    )
+
+    set_project_approval(project_launch_db, APPROVAL_NOT_APPROVED)

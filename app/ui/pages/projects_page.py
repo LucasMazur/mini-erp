@@ -587,19 +587,17 @@ class ProjectForm(QDialog):
             (self.scope,"scope"),(self.deliverables,"deliverables"),
             (self.constraints,"constraints"),(self.notes,"notes")):
             widget.setPlainText(p.get(key) or "")
+        self._legacy_feasibility_values = {
+            "project_materials_cents": 0,
+            "prototype_cost_cents": 0,
+            "outsourced_cost_cents": 0,
+            "other_project_cost_cents": 0,
+        }
         estimate = get_project_feasibility(p["id"])
         if estimate:
-            self._legacy_feasibility_values = {
-                "project_materials_cents": estimate["project_materials_cents"],
-                "prototype_cost_cents": estimate["prototype_cost_cents"],
-                "outsourced_cost_cents": estimate["outsourced_cost_cents"],
-                "other_project_cost_cents": estimate["other_project_cost_cents"],
-            }
             self.estimate_hours.setValue(estimate["labor_hours_milli"] / 1000)
             self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
-            self.contingency.setValue(estimate["contingency_basis_points"] / 100)
             self.planned_quantity.setValue(estimate["planned_quantity_milli"] / 1000)
-            self.sale_price.setValue(estimate["expected_sale_price_cents"] / 100)
             self.piece_weight.setValue(estimate.get("piece_weight_grams_milli", 0) / 1000)
             self.labor_minutes.setValue(estimate.get("labor_minutes_milli_per_unit", 0) / 1000)
             self.machine_minutes.setValue(estimate.get("machine_minutes_milli_per_unit", 0) / 1000)
@@ -612,18 +610,20 @@ class ProjectForm(QDialog):
             {
                 "material_id": item["material_id"],
                 "quantity_milli": item["quantity_milli"],
-                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+                "unit_cost_override_cents": None,
             }
             for item in list_project_components(p["id"])
         ]
         self._refresh_components_table()
         self._update_feasibility_summary()
+        self._refresh_primary_material_info()
+        self._update_approval_ui()
 
-    def _save(self):
+    def _persist_project(self):
         if not self.name.text().strip():
             QMessageBox.warning(self, "Campo obrigatório", "Informe o nome do projeto.")
             self.name.setFocus()
-            return
+            return None
         target = self.target_date.date()
         values = {
             "name": self.name.text().strip(),
@@ -651,10 +651,76 @@ class ProjectForm(QDialog):
             save_project_components(project_id, self._component_values())
             if self._has_feasibility_input():
                 save_project_feasibility(project_id, **self._feasibility_values())
+            self.project = get_project(project_id)
+            self.code.setText(self.project.get("code") or "")
+            return project_id
         except (ValueError, KeyError) as error:
             QMessageBox.warning(self, "Não foi possível salvar", str(error))
+            return None
+
+    def _update_approval_ui(self):
+        if not self.project:
+            self.approval_label.setText("Aprovação: salve a viabilidade para aprovar")
+            self.launch_button.setEnabled(False)
             return
-        self.accept()
+        state = get_project_launch_status(self.project["id"])
+        if not state:
+            return
+        labels = {
+            "pending": "Pendente",
+            "approved": "Aprovado",
+            "not_approved": "Não aprovado",
+        }
+        product_linked = bool(state.get("product_id"))
+        label = f"Aprovação: {labels.get(state['approval_status'], 'Pendente')}"
+        if product_linked:
+            label += " • Produto e receita já lançados"
+        self.approval_label.setText(label)
+        self.approve_button.setEnabled(not product_linked)
+        self.not_approved_button.setEnabled(not product_linked)
+        self.launch_button.setEnabled(
+            state["approval_status"] == APPROVAL_APPROVED and not product_linked
+        )
+
+    def _set_approval(self, status):
+        project_id = self._persist_project()
+        if not project_id:
+            return
+        try:
+            set_project_approval(project_id, status)
+            self.project = get_project(project_id)
+            self._update_approval_ui()
+            message = (
+                "Projeto aprovado. Quando estiver pronto, clique em "
+                "'Lançar produto + receita'."
+                if status == APPROVAL_APPROVED
+                else "Projeto marcado como não aprovado. Nenhum produto ou receita foi criado."
+            )
+            QMessageBox.information(self, "Aprovação do projeto", message)
+        except (ValueError, KeyError) as error:
+            QMessageBox.warning(self, "Não foi possível atualizar a aprovação", str(error))
+
+    def _launch_product_recipe(self):
+        project_id = self._persist_project()
+        if not project_id:
+            return
+        try:
+            result = launch_approved_project(project_id)
+            self.project = get_project(project_id)
+            self._update_approval_ui()
+            QMessageBox.information(
+                self,
+                "Produto e receita lançados",
+                f"Produto {result['product_code']} • {result['product_name']} "
+                f"e receita foram criados no cadastro oficial.\n"
+                f"Preço sugerido: {self._format_brl(result['sale_price_cents'])}",
+            )
+        except (ValueError, KeyError) as error:
+            QMessageBox.warning(self, "Não foi possível lançar", str(error))
+
+    def _save(self):
+        if self._persist_project():
+            self.accept()
 
 
 class ProjectsPage(QWidget):

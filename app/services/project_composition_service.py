@@ -33,17 +33,12 @@ def save_project_components(project_id, components):
     for item in components:
         material_id = int(item["material_id"])
         quantity_milli = int(item["quantity_milli"])
-        override = item.get("unit_cost_override_cents")
         if quantity_milli <= 0:
             raise ValueError("A quantidade dos componentes deve ser maior que zero.")
-        if override is not None:
-            override = int(override)
-            if override < 0:
-                raise ValueError("O custo manual do componente não pode ser negativo.")
         material = get_material(material_id)
         if not material or not material.get("active"):
             raise ValueError("Selecione um material ativo para o componente.")
-        normalized.append((material_id, quantity_milli, override))
+        normalized.append((material_id, quantity_milli, None))
 
     with get_connection() as connection:
         if not connection.execute(
@@ -67,9 +62,8 @@ def _material_cost(material_id, quantity_milli, override_cents=None):
     material = get_material(int(material_id))
     if not material:
         raise ValueError("Material da composição não encontrado.")
-    if override_cents is not None:
-        cost = (int(quantity_milli) * int(override_cents) + 500) // 1000
-        return cost, material
+    # Project BOM always uses the current inventory average cost; manual
+    # overrides are ignored for compatibility with older project records.
     valuation = get_stock_valuation("material", int(material_id))
     average = valuation["average_cost_cents_per_milli"]
     return _round_fraction(average * int(quantity_milli)), material

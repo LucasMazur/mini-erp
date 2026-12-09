@@ -21,6 +21,11 @@ from app.services.project_composition_service import (
     calculate_project_manufacturing_cost, calculate_project_composition_costs,
 )
 from app.services.material_service import list_materials
+from app.services.stock_service import get_stock_valuation
+from app.services.project_launch_service import (
+    APPROVAL_APPROVED, APPROVAL_NOT_APPROVED, get_project_launch_status,
+    is_project_approval_current, launch_approved_project, set_project_approval,
+)
 from app.services.cost_settings_service import get_cost_settings
 
 STATUS_LABELS = {
@@ -34,43 +39,86 @@ STATUS_LABELS = {
 class ProjectComponentForm(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Componente da peça")
+        self.setWindowTitle("Adicionar componente da peça")
+        self.resize(560, 300)
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.material = QComboBox()
         self.material.addItem("Selecione um material", None)
-        for item in list_materials(include_inactive=True):
-            status = "" if item.get("active") else " [INATIVO]"
+        self.materials = {}
+        for item in list_materials():
+            self.materials[item["id"]] = item
             self.material.addItem(
-                f"{item['code']} • {item['name']}{status}", item["id"]
+                f"{item['code']} • {item['name']}", item["id"]
             )
+        self.quantity_label = QLabel("Quantidade por peça")
         self.quantity = QDoubleSpinBox()
         self.quantity.setRange(0.001, 999999)
         self.quantity.setDecimals(3)
         self.quantity.setValue(1)
-        self.manual_cost_enabled = QCheckBox("Informar custo manual (se não houver custo médio no estoque)")
-        self.manual_cost = QDoubleSpinBox()
-        self.manual_cost.setRange(0, 99999999.99)
-        self.manual_cost.setDecimals(2)
-        self.manual_cost.setPrefix("R$ ")
-        self.manual_cost.setGroupSeparatorShown(True)
-        self.manual_cost.setEnabled(False)
-        self.manual_cost_enabled.toggled.connect(self.manual_cost.setEnabled)
+        self.unit_info = QLabel("Unidade: —")
+        self.cost_info = QLabel("Custo médio: selecione um material")
+        self.cost_info.setWordWrap(True)
         form.addRow("Material / componente", self.material)
-        form.addRow("Quantidade por peça", self.quantity)
-        form.addRow("Custo por unidade do material", self.manual_cost_enabled)
-        form.addRow("Custo unitário manual", self.manual_cost)
+        form.addRow(self.quantity_label, self.quantity)
+        form.addRow("Unidade cadastrada", self.unit_info)
+        form.addRow("Custo vindo do estoque", self.cost_info)
         layout.addLayout(form)
+        hint = QLabel(
+            "A unidade e o custo são obtidos do cadastro de materiais e das compras. "
+            "Não é necessário informar preço manual."
+        )
+        hint.setWordWrap(True)
+        hint.setObjectName("page_subtitle")
+        layout.addWidget(hint)
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
-        save = QPushButton("Adicionar componente")
-        save.setObjectName("primary_button")
-        save.clicked.connect(self.accept)
+        self.save_button = QPushButton("Adicionar componente")
+        self.save_button.setObjectName("primary_button")
+        self.save_button.setEnabled(False)
+        self.save_button.clicked.connect(self.accept)
         buttons.addWidget(cancel)
-        buttons.addWidget(save)
+        buttons.addWidget(self.save_button)
         layout.addLayout(buttons)
+        self.material.currentIndexChanged.connect(self._update_material_info)
+        self._update_material_info()
+
+    @staticmethod
+    def _format_brl(cents):
+        value = cents / 100
+        return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def _update_material_info(self, *_):
+        material_id = self.material.currentData()
+        material = self.materials.get(material_id)
+        if not material:
+            self.save_button.setEnabled(False)
+            self.quantity_label.setText("Quantidade por peça")
+            self.unit_info.setText("Unidade: —")
+            self.cost_info.setText("Custo médio: selecione um material")
+            return
+        symbol = material.get("unit_symbol") or "un"
+        self.quantity_label.setText(f"Quantidade por peça ({symbol})")
+        self.unit_info.setText(
+            f"{material.get('unit_name') or 'Unidade'} ({symbol})"
+        )
+        valuation = get_stock_valuation("material", int(material_id))
+        average = valuation["average_cost_cents_per_milli"]
+        unit_cost_cents = round(float(average) * 1000)
+        has_cost = valuation["quantity_milli"] > 0 and unit_cost_cents > 0
+        self.save_button.setEnabled(has_cost)
+        if not has_cost:
+            self.cost_info.setText(
+                "Sem custo médio válido no estoque. Registre uma compra desse material."
+            )
+        else:
+            balance = valuation["quantity_milli"] / 1000
+            self.cost_info.setText(
+                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol} "
+                f"• Saldo atual: {balance:g} {symbol}"
+            )
 
 
 class ProjectForm(QDialog):
@@ -172,6 +220,10 @@ class ProjectForm(QDialog):
         self.filament_material = QComboBox()
         self.filament_material.addItem("Selecione o material principal", None)
         for material in list_materials():
+            if (material.get("unit_symbol") or "").strip().lower() not in (
+                "g", "gr", "gram", "grama", "gramas"
+            ):
+                continue
             self.filament_material.addItem(
                 f"{material['code']} • {material['name']} ({material['unit_symbol']})",
                 material["id"],
@@ -182,11 +234,14 @@ class ProjectForm(QDialog):
         self.piece_weight.setSuffix(" g")
         self.piece_weight.setToolTip("Peso estimado de filamento utilizado em uma peça.")
         feasibility_form.addRow("Matéria-prima principal", self.filament_material)
-        feasibility_form.addRow("Peso da peça", self.piece_weight)
+        self.primary_material_info = QLabel("Custo médio: selecione uma matéria-prima")
+        self.primary_material_info.setWordWrap(True)
+        feasibility_form.addRow("Custo da matéria-prima", self.primary_material_info)
+        feasibility_form.addRow("Peso do filamento por peça", self.piece_weight)
 
-        self.components_table = QTableWidget(0, 4)
+        self.components_table = QTableWidget(0, 5)
         self.components_table.setHorizontalHeaderLabels(
-            ["Componente / ferragem", "Qtd. por peça", "Unidade", "Custo estimado"]
+            ["Componente / ferragem", "Qtd. por peça", "Unidade", "Custo unitário", "Custo por peça"]
         )
         self.components_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.components_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -221,24 +276,20 @@ class ProjectForm(QDialog):
         self.estimate_hours.setDecimals(2)
         self.estimate_hours.setSingleStep(0.5)
         feasibility_form.addRow("Modelagem / desenvolvimento (h)", self.estimate_hours)
-        self.hourly_rate = self._money_spin()
-        self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
-        self.hourly_rate.setReadOnly(True)
+        self.hourly_rate = QLabel(
+            f"{self._format_brl(get_cost_settings()['labor_rate_per_hour_cents'])} / hora"
+        )
         self.hourly_rate.setToolTip("Valor configurado em ⚙ Custos no menu principal.")
         feasibility_form.addRow("Valor global da mão de obra", self.hourly_rate)
-        self.contingency = QDoubleSpinBox()
-        self.contingency.setRange(0, 100)
-        self.contingency.setDecimals(1)
-        self.contingency.setSuffix(" %")
-        self.contingency.setSingleStep(1)
-        feasibility_form.addRow("Reserva de contingência", self.contingency)
+        self.global_costs_info = QLabel()
+        self.global_costs_info.setWordWrap(True)
+        self.global_costs_info.setObjectName("page_subtitle")
+        feasibility_form.addRow("Custos globais do sistema", self.global_costs_info)
         self.planned_quantity = QDoubleSpinBox()
         self.planned_quantity.setRange(0.001, 999999)
         self.planned_quantity.setDecimals(3)
         self.planned_quantity.setValue(1)
         feasibility_form.addRow("Quantidade do orçamento", self.planned_quantity)
-        self.sale_price = self._money_spin()
-        feasibility_form.addRow("Preço manual por unidade (opcional)", self.sale_price)
         self.feasibility_notes = QTextEdit()
         self.feasibility_notes.setPlaceholderText(
             "Premissas, acabamento, pintura, riscos, observações..."
@@ -262,11 +313,13 @@ class ProjectForm(QDialog):
         }
         for spin in (
             self.estimate_hours, self.labor_minutes, self.machine_minutes,
-            self.piece_weight, self.contingency, self.planned_quantity,
-            self.sale_price,
+            self.piece_weight, self.planned_quantity,
         ):
             spin.valueChanged.connect(self._update_feasibility_summary)
+        self.filament_material.currentIndexChanged.connect(self._refresh_primary_material_info)
         self.filament_material.currentIndexChanged.connect(self._update_feasibility_summary)
+        self._refresh_primary_material_info()
+        self._refresh_global_costs_info()
         self._update_feasibility_summary()
 
         buttons = QHBoxLayout()
@@ -274,6 +327,21 @@ class ProjectForm(QDialog):
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
         buttons.addWidget(cancel)
+        self.approval_label = QLabel("Aprovação: pendente")
+        self.approval_label.setObjectName("page_subtitle")
+        feasibility_layout.addWidget(self.approval_label)
+        approval_actions = QHBoxLayout()
+        self.approve_button = QPushButton("Aprovar projeto")
+        self.approve_button.clicked.connect(lambda: self._set_approval(APPROVAL_APPROVED))
+        self.not_approved_button = QPushButton("Não aprovado")
+        self.not_approved_button.clicked.connect(lambda: self._set_approval(APPROVAL_NOT_APPROVED))
+        self.launch_button = QPushButton("Lançar produto + receita")
+        self.launch_button.setObjectName("primary_button")
+        self.launch_button.clicked.connect(self._launch_product_recipe)
+        approval_actions.addWidget(self.approve_button)
+        approval_actions.addWidget(self.not_approved_button)
+        approval_actions.addWidget(self.launch_button)
+        feasibility_layout.addLayout(approval_actions)
         save = QPushButton("Salvar projeto")
         save.setObjectName("primary_button")
         save.clicked.connect(self._save)
@@ -281,6 +349,8 @@ class ProjectForm(QDialog):
         layout.addLayout(buttons)
         if project:
             self._load(project)
+        else:
+            self._update_approval_ui()
 
     def _load_clients(self, selected_id=None):
         self.client_link.clear()
@@ -306,26 +376,49 @@ class ProjectForm(QDialog):
             self._load_clients(dialog.client_id)
 
     @staticmethod
-    def _money_spin():
-        spin = QDoubleSpinBox()
-        spin.setRange(0, 99999999.99)
-        spin.setDecimals(2)
-        spin.setPrefix("R$ ")
-        spin.setGroupSeparatorShown(True)
-        spin.setSingleStep(10)
-        return spin
-
-    @staticmethod
     def _format_brl(cents):
         value = cents / 100
         return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def _refresh_primary_material_info(self, *_):
+        material_id = self.filament_material.currentData()
+        material = next(
+            (item for item in list_materials() if item["id"] == material_id),
+            None,
+        )
+        if not material:
+            self.primary_material_info.setText("Custo médio: selecione uma matéria-prima")
+            return
+        valuation = get_stock_valuation("material", int(material_id))
+        unit_cost_cents = round(
+            float(valuation["average_cost_cents_per_milli"]) * 1000
+        )
+        symbol = material.get("unit_symbol") or "un"
+        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
+            self.primary_material_info.setText(
+                "Sem custo médio válido no estoque. Registre uma compra desse material."
+            )
+        else:
+            self.primary_material_info.setText(
+                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol}"
+            )
+
+    def _refresh_global_costs_info(self):
+        settings = get_cost_settings()
+        labor = self._format_brl(settings["labor_rate_per_hour_cents"])
+        energy = self._format_brl(settings["electricity_rate_per_kwh_cents"])
+        self.global_costs_info.setText(
+            f"Mão de obra: {labor}/h • Energia: {energy}/kWh • "
+            f"Potência: {settings['machine_power_watts']} W. "
+            "Depreciação, manutenção e perdas também vêm de ⚙ Custos."
+        )
 
     def _component_values(self):
         return [
             {
                 "material_id": item["material_id"],
                 "quantity_milli": item["quantity_milli"],
-                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+                "unit_cost_override_cents": None,
             }
             for item in self.components
         ]
@@ -349,10 +442,15 @@ class ProjectForm(QDialog):
                 component_costs[row]["cost_cents"]
                 if row < len(component_costs) else 0
             )
+            valuation = get_stock_valuation("material", int(component["material_id"]))
+            unit_cost_cents = round(
+                float(valuation["average_cost_cents_per_milli"]) * 1000
+            )
             values = [
                 material.get("name", "Material"),
                 f"{quantity:g}",
                 material.get("unit_symbol") or "un",
+                self._format_brl(unit_cost_cents),
                 self._format_brl(cost_cents),
             ]
             for col, value in enumerate(values):
@@ -370,10 +468,7 @@ class ProjectForm(QDialog):
         item = {
             "material_id": int(material_id),
             "quantity_milli": round(dialog.quantity.value() * 1000),
-            "unit_cost_override_cents": (
-                round(dialog.manual_cost.value() * 100)
-                if dialog.manual_cost_enabled.isChecked() else None
-            ),
+            "unit_cost_override_cents": None,
         }
         self.components.append(item)
         self._refresh_components_table()
@@ -389,11 +484,11 @@ class ProjectForm(QDialog):
         values = dict(self._legacy_feasibility_values)
         values.update({
             "labor_hours_milli": round(self.estimate_hours.value() * 1000),
-            "hourly_rate_cents": round(self.hourly_rate.value() * 100),
-            "contingency_basis_points": round(self.contingency.value() * 100),
+            "hourly_rate_cents": get_cost_settings()["labor_rate_per_hour_cents"],
+            "contingency_basis_points": 0,
             "manufacturing_unit_cost_cents": 0,
             "planned_quantity_milli": round(self.planned_quantity.value() * 1000),
-            "expected_sale_price_cents": round(self.sale_price.value() * 100),
+            "expected_sale_price_cents": 0,
             "filament_material_id": self.filament_material.currentData(),
             "piece_weight_grams_milli": round(self.piece_weight.value() * 1000),
             "labor_minutes_milli_per_unit": round(self.labor_minutes.value() * 1000),
@@ -404,18 +499,15 @@ class ProjectForm(QDialog):
 
     def _has_feasibility_input(self):
         values = self._feasibility_values()
-        return bool(self.components or values.get("filament_material_id")
+        return bool(
+            self.components or values.get("filament_material_id")
             or values["piece_weight_grams_milli"]
             or values["labor_minutes_milli_per_unit"]
             or values["machine_minutes_milli_per_unit"]
             or values["labor_hours_milli"]
-            or values["project_materials_cents"]
-            or values["prototype_cost_cents"]
-            or values["outsourced_cost_cents"]
-            or values["other_project_cost_cents"]
-            or values["contingency_basis_points"]
-            or values["expected_sale_price_cents"]
-            or values["notes"])
+            or values["planned_quantity_milli"] != 1000
+            or values["notes"]
+        )
 
     def _update_feasibility_summary(self, *_):
         values = self._feasibility_values()
@@ -454,28 +546,22 @@ class ProjectForm(QDialog):
             // available_bps
             if available_bps > 0 else 0
         )
-        price = self._format_brl(
-            int(values["expected_sale_price_cents"] or suggested)
-        )
         warnings = []
         if available_bps <= 0:
             warnings.append("⚠ Margem e taxas globais somam 100% ou mais; ajuste os percentuais.")
         if self.filament_material.currentData() and self.piece_weight.value() > 0 and manufacturing["filament_cost_cents"] == 0:
-            warnings.append("⚠ O filamento está sem custo médio no estoque.")
-        if any(
-            detail["cost_cents"] == 0 and not self.components[index].get("unit_cost_override_cents")
-            for index, detail in enumerate(manufacturing["components"])
-        ):
-            warnings.append("⚠ Há componente sem custo médio; informe custo manual ou registre a compra.")
+            warnings.append("⚠ Matéria-prima sem custo médio. Registre uma compra.")
+        if any(detail["cost_cents"] <= 0 for detail in manufacturing["components"]):
+            warnings.append("⚠ Há componente sem custo médio válido. Registre uma compra.")
         warning_text = "\n" + "\n".join(warnings) if warnings else ""
         self.feasibility_summary.setText(
-            f"Material e componentes por peça: {material}\n"
-            f"Mão de obra direta: {labor} • Energia: {energy}\n"
+            f"Matéria-prima e componentes por peça: {material}\n"
+            f"Mão de obra: {labor} • Energia: {energy}\n"
             f"Depreciação/manutenção: {machine} • Perdas: {waste}\n"
-            f"Desenvolvimento e custos únicos do projeto: {fixed}\n"
-            f"Custo completo por peça: {unit_cost}\n"
-            f"Preço sugerido (margem 35% + taxas globais): {self._format_brl(suggested)}\n"
-            f"Preço considerado: {price}{warning_text}"
+            f"Desenvolvimento rateado no lote: {fixed}\n"
+            f"Custo completo calculado por peça: {unit_cost}\n"
+            f"Preço sugerido pelo sistema (margem 35% + taxas): "
+            f"{self._format_brl(suggested)}{warning_text}"
         )
 
     def _load(self, p):
@@ -498,19 +584,16 @@ class ProjectForm(QDialog):
             (self.scope,"scope"),(self.deliverables,"deliverables"),
             (self.constraints,"constraints"),(self.notes,"notes")):
             widget.setPlainText(p.get(key) or "")
+        self._legacy_feasibility_values = {
+            "project_materials_cents": 0,
+            "prototype_cost_cents": 0,
+            "outsourced_cost_cents": 0,
+            "other_project_cost_cents": 0,
+        }
         estimate = get_project_feasibility(p["id"])
         if estimate:
-            self._legacy_feasibility_values = {
-                "project_materials_cents": estimate["project_materials_cents"],
-                "prototype_cost_cents": estimate["prototype_cost_cents"],
-                "outsourced_cost_cents": estimate["outsourced_cost_cents"],
-                "other_project_cost_cents": estimate["other_project_cost_cents"],
-            }
             self.estimate_hours.setValue(estimate["labor_hours_milli"] / 1000)
-            self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
-            self.contingency.setValue(estimate["contingency_basis_points"] / 100)
             self.planned_quantity.setValue(estimate["planned_quantity_milli"] / 1000)
-            self.sale_price.setValue(estimate["expected_sale_price_cents"] / 100)
             self.piece_weight.setValue(estimate.get("piece_weight_grams_milli", 0) / 1000)
             self.labor_minutes.setValue(estimate.get("labor_minutes_milli_per_unit", 0) / 1000)
             self.machine_minutes.setValue(estimate.get("machine_minutes_milli_per_unit", 0) / 1000)
@@ -523,18 +606,20 @@ class ProjectForm(QDialog):
             {
                 "material_id": item["material_id"],
                 "quantity_milli": item["quantity_milli"],
-                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+                "unit_cost_override_cents": None,
             }
             for item in list_project_components(p["id"])
         ]
         self._refresh_components_table()
         self._update_feasibility_summary()
+        self._refresh_primary_material_info()
+        self._update_approval_ui()
 
-    def _save(self):
+    def _persist_project(self):
         if not self.name.text().strip():
             QMessageBox.warning(self, "Campo obrigatório", "Informe o nome do projeto.")
             self.name.setFocus()
-            return
+            return None
         target = self.target_date.date()
         values = {
             "name": self.name.text().strip(),
@@ -562,10 +647,85 @@ class ProjectForm(QDialog):
             save_project_components(project_id, self._component_values())
             if self._has_feasibility_input():
                 save_project_feasibility(project_id, **self._feasibility_values())
+            self.project = get_project(project_id)
+            self.code.setText(self.project.get("code") or "")
+            return project_id
         except (ValueError, KeyError) as error:
             QMessageBox.warning(self, "Não foi possível salvar", str(error))
+            return None
+
+    def _update_approval_ui(self):
+        if not self.project:
+            self.approval_label.setText("Aprovação: salve a viabilidade para aprovar")
+            self.launch_button.setEnabled(False)
             return
-        self.accept()
+        state = get_project_launch_status(self.project["id"])
+        if not state:
+            return
+        labels = {
+            "pending": "Pendente",
+            "approved": "Aprovado",
+            "not_approved": "Não aprovado",
+        }
+        product_linked = bool(state.get("product_id"))
+        label = f"Aprovação: {labels.get(state['approval_status'], 'Pendente')}"
+        if product_linked:
+            label += " • Produto e receita já lançados"
+        approval_current = (
+            is_project_approval_current(self.project["id"])
+            if state["approval_status"] == APPROVAL_APPROVED and not product_linked
+            else False
+        )
+        if state["approval_status"] == APPROVAL_APPROVED and not product_linked and not approval_current:
+            label = "Aprovação desatualizada • aprove novamente"
+        self.approval_label.setText(label)
+        self.approve_button.setEnabled(not product_linked)
+        self.not_approved_button.setEnabled(not product_linked)
+        self.launch_button.setEnabled(
+            state["approval_status"] == APPROVAL_APPROVED
+            and not product_linked and approval_current
+        )
+
+    def _set_approval(self, status):
+        project_id = self._persist_project()
+        if not project_id:
+            return
+        try:
+            set_project_approval(project_id, status)
+            self.project = get_project(project_id)
+            self._update_approval_ui()
+            message = (
+                "Projeto aprovado. Quando estiver pronto, clique em "
+                "'Lançar produto + receita'."
+                if status == APPROVAL_APPROVED
+                else "Projeto marcado como não aprovado. Nenhum produto ou receita foi criado."
+            )
+            QMessageBox.information(self, "Aprovação do projeto", message)
+        except (ValueError, KeyError) as error:
+            QMessageBox.warning(self, "Não foi possível atualizar a aprovação", str(error))
+
+    def _launch_product_recipe(self):
+        project_id = self._persist_project()
+        if not project_id:
+            return
+        try:
+            result = launch_approved_project(project_id)
+            self.project = get_project(project_id)
+            self._update_approval_ui()
+            QMessageBox.information(
+                self,
+                "Produto e receita lançados",
+                f"Produto {result['product_code']} • {result['product_name']} "
+                f"e receita foram criados no cadastro oficial.\n"
+                f"Preço sugerido: {self._format_brl(result['sale_price_cents'])}",
+            )
+        except (ValueError, KeyError) as error:
+            self._update_approval_ui()
+            QMessageBox.warning(self, "Não foi possível lançar", str(error))
+
+    def _save(self):
+        if self._persist_project():
+            self.accept()
 
 
 class ProjectsPage(QWidget):

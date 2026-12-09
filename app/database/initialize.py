@@ -1074,8 +1074,27 @@ def initialize_database() -> None:
             """,
             "CREATE INDEX idx_project_material_components_project ON project_material_components(project_id, id)",
         ],
+            29: [
+            """
+            ALTER TABLE projects
+            ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'pending'
+            CHECK (approval_status IN ('pending', 'approved', 'not_approved'))
+            """,
+            """
+            ALTER TABLE projects
+            ADD COLUMN approval_snapshot TEXT
+            """,
+            """
+            ALTER TABLE projects
+            ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE RESTRICT
+            """,
+            """
+            ALTER TABLE projects
+            ADD COLUMN recipe_id INTEGER REFERENCES product_recipes(id) ON DELETE RESTRICT
+            """,
+            "UPDATE project_material_components SET unit_cost_override_cents=NULL",
+        ],
     }
-
     with get_connection() as connection:
         connection.execute(
             """

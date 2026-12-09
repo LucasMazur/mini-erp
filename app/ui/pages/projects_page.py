@@ -17,7 +17,7 @@ from app.services.project_feasibility_service import (
 )
 from app.services.project_composition_service import (
     list_project_components, save_project_components,
-    calculate_project_manufacturing_cost,
+    calculate_project_manufacturing_cost, calculate_project_composition_costs,
 )
 from app.services.material_service import list_materials
 from app.services.cost_settings_service import get_cost_settings
@@ -316,49 +316,139 @@ class ProjectForm(QDialog):
         value = cents / 100
         return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
+    def _component_values(self):
+        return [
+            {
+                "material_id": item["material_id"],
+                "quantity_milli": item["quantity_milli"],
+                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+            }
+            for item in self.components
+        ]
+
+    def _refresh_components_table(self):
+        self.components_table.setRowCount(len(self.components))
+        try:
+            composition = calculate_project_composition_costs(
+                self.filament_material.currentData(),
+                round(self.piece_weight.value() * 1000),
+                self._component_values(),
+            )
+            costs = {item["material_id"]: item["cost_cents"] for item in composition["components"]}
+        except (ValueError, KeyError):
+            costs = {}
+        materials = {item["id"]: item for item in list_materials(include_inactive=True)}
+        for row, component in enumerate(self.components):
+            material = materials.get(component["material_id"], {})
+            quantity = component["quantity_milli"] / 1000
+            values = [
+                material.get("name", "Material"),
+                f"{quantity:g}",
+                material.get("unit_symbol") or "un",
+                self._format_brl(costs.get(component["material_id"], 0)),
+            ]
+            for col, value in enumerate(values):
+                self.components_table.setItem(row, col, QTableWidgetItem(str(value)))
+        self._update_feasibility_summary()
+
+    def _add_component(self):
+        dialog = ProjectComponentForm(self)
+        if not dialog.exec():
+            return
+        material_id = dialog.material.currentData()
+        if not material_id:
+            QMessageBox.warning(self, "Componente", "Selecione um material.")
+            return
+        item = {
+            "material_id": int(material_id),
+            "quantity_milli": round(dialog.quantity.value() * 1000),
+            "unit_cost_override_cents": (
+                round(dialog.manual_cost.value() * 100)
+                if dialog.manual_cost_enabled.isChecked() else None
+            ),
+        }
+        self.components.append(item)
+        self._refresh_components_table()
+
+    def _remove_component(self):
+        row = self.components_table.currentRow()
+        if row < 0 or row >= len(self.components):
+            return
+        del self.components[row]
+        self._refresh_components_table()
+
     def _feasibility_values(self):
-        return {
+        values = dict(self._legacy_feasibility_values)
+        values.update({
             "labor_hours_milli": round(self.estimate_hours.value() * 1000),
             "hourly_rate_cents": round(self.hourly_rate.value() * 100),
-            "project_materials_cents": round(self.project_materials.value() * 100),
-            "prototype_cost_cents": round(self.prototype_cost.value() * 100),
-            "outsourced_cost_cents": round(self.outsourced_cost.value() * 100),
-            "other_project_cost_cents": round(self.other_project_cost.value() * 100),
             "contingency_basis_points": round(self.contingency.value() * 100),
-            "manufacturing_unit_cost_cents": round(self.manufacturing_unit_cost.value() * 100),
+            "manufacturing_unit_cost_cents": 0,
             "planned_quantity_milli": round(self.planned_quantity.value() * 1000),
             "expected_sale_price_cents": round(self.sale_price.value() * 100),
+            "filament_material_id": self.filament_material.currentData(),
+            "piece_weight_grams_milli": round(self.piece_weight.value() * 1000),
+            "labor_minutes_milli_per_unit": round(self.labor_minutes.value() * 1000),
+            "machine_minutes_milli_per_unit": round(self.machine_minutes.value() * 1000),
             "notes": self.feasibility_notes.toPlainText().strip() or None,
-        }
+        })
+        return values
 
     def _has_feasibility_input(self):
         values = self._feasibility_values()
-        return any(values[key] for key in (
-            "labor_hours_milli", "hourly_rate_cents", "project_materials_cents",
-            "prototype_cost_cents", "outsourced_cost_cents",
-            "other_project_cost_cents", "contingency_basis_points",
-            "manufacturing_unit_cost_cents", "expected_sale_price_cents",
-        )) or bool(values["notes"])
+        return bool(self.components or values.get("filament_material_id")
+            or values["piece_weight_grams_milli"]
+            or values["labor_minutes_milli_per_unit"]
+            or values["machine_minutes_milli_per_unit"]
+            or values["labor_hours_milli"]
+            or values["project_materials_cents"]
+            or values["prototype_cost_cents"]
+            or values["outsourced_cost_cents"]
+            or values["other_project_cost_cents"]
+            or values["contingency_basis_points"]
+            or values["expected_sale_price_cents"]
+            or values["notes"])
 
     def _update_feasibility_summary(self, *_):
         values = self._feasibility_values()
         try:
+            manufacturing = calculate_project_manufacturing_cost(
+                values,
+                components=self._component_values(),
+                filament_material_id=self.filament_material.currentData(),
+                piece_weight_grams_milli=round(self.piece_weight.value() * 1000),
+            )
+            values["manufacturing_unit_cost_cents"] = manufacturing["total_unit_cost_cents"]
             result = calculate_feasibility(values)
-        except ValueError:
-            self.feasibility_summary.setText("Informe uma quantidade prevista válida.")
+        except ValueError as error:
+            self.feasibility_summary.setText(f"Confira a composição: {error}")
             return
-        project_cost = self._format_brl(result["estimated_project_cost_cents"])
+        fixed = self._format_brl(result["estimated_project_cost_cents"])
+        material = self._format_brl(manufacturing["material_cost_per_unit_cents"])
+        labor = self._format_brl(manufacturing["labor_cost_cents"])
+        energy = self._format_brl(manufacturing["energy_cost_cents"])
+        machine = self._format_brl(
+            manufacturing["depreciation_cost_cents"]
+            + manufacturing["maintenance_cost_cents"]
+        )
+        waste = self._format_brl(manufacturing["waste_cost_cents"])
         unit_cost = self._format_brl(result["fully_loaded_unit_cost_cents"])
-        unit_profit = self._format_brl(result["estimated_unit_profit_cents"])
-        if result["gross_margin_basis_points"] is None:
-            margin = "—"
-        else:
-            margin = f'{result["gross_margin_basis_points"] / 100:.1f}%'
+        margin = 3500
+        suggested = (
+            (result["fully_loaded_unit_cost_cents"] * 10000 + (10000-margin)//2)
+            // (10000-margin)
+        )
+        price = self._format_brl(
+            int(values["expected_sale_price_cents"] or suggested)
+        )
         self.feasibility_summary.setText(
-            f"Custo estimado do projeto (único): {project_cost}\n"
-            f"Custo completo estimado por unidade: {unit_cost}\n"
-            f"Resultado estimado por unidade: {unit_profit}\n"
-            f"Margem bruta estimada: {margin}"
+            f"Material e componentes por peça: {material}\n"
+            f"Mão de obra direta: {labor} • Energia: {energy}\n"
+            f"Depreciação/manutenção: {machine} • Perdas: {waste}\n"
+            f"Desenvolvimento e custos únicos do projeto: {fixed}\n"
+            f"Custo completo por peça: {unit_cost}\n"
+            f"Preço sugerido (margem alvo 35%): {self._format_brl(suggested)}\n"
+            f"Preço considerado: {price}"
         )
 
     def _load(self, p):

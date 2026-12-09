@@ -109,9 +109,11 @@ def create_product(
             INSERT INTO products (
                 code, name, category_id, stock_unit_id,
                 sale_price_cents, notes, image_path,
-                labor_cost_per_unit_cents, variable_cost_per_unit_cents
+                labor_cost_per_unit_cents, variable_cost_per_unit_cents,
+                labor_minutes_milli_per_unit, machine_minutes_milli_per_unit,
+                other_variable_cost_per_unit_cents
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 code.strip() if code else None,
@@ -123,6 +125,9 @@ def create_product(
                 image_path,
                 labor_cost_per_unit_cents,
                 variable_cost_per_unit_cents,
+                labor_minutes_milli_per_unit,
+                machine_minutes_milli_per_unit,
+                other_variable_cost_per_unit_cents,
             ),
         )
 
@@ -189,10 +194,15 @@ def update_product(
     image_path=_UNSET,
     labor_cost_per_unit_cents=0,
     variable_cost_per_unit_cents=0,
+    labor_minutes_milli_per_unit=0,
+    machine_minutes_milli_per_unit=0,
+    other_variable_cost_per_unit_cents=0,
 ):
     _validate_product(
         name, stock_unit_id, sale_price_cents, category_id,
         labor_cost_per_unit_cents, variable_cost_per_unit_cents,
+        labor_minutes_milli_per_unit, machine_minutes_milli_per_unit,
+        other_variable_cost_per_unit_cents,
     )
 
     with get_connection() as connection:

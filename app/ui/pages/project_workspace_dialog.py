@@ -486,7 +486,10 @@ class ProjectWorkspaceDialog(QDialog):
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, row.get("id"))
                 self.quote_table.setItem(i, col, item)
-        self.quote_total.setText(f"Total da proposta: {_money(preview['total_cents'])}")
+        total_text = f"Total da proposta: {_money(preview['total_cents'])}"
+        if preview.get("pricing_warning"):
+            total_text += "\\n⚠ " + preview["pricing_warning"]
+        self.quote_total.setText(total_text)
 
     def _add_quote_line(self):
         dialog = ProjectQuoteLineForm(self)

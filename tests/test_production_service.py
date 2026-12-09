@@ -251,6 +251,9 @@ def production_db(tmp_path, monkeypatch):
                 name TEXT NOT NULL,
                 labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
+                labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
+                machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
+                other_variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 active INTEGER NOT NULL DEFAULT 1
             );
 

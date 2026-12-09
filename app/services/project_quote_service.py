@@ -239,6 +239,8 @@ def get_project_quote_preview(project_id: int) -> dict:
         )
     manual_price = int((feasibility or {}).get("expected_sale_price_cents") or 0)
     selected_unit_price = manual_price or suggested_price
+    if manual_price > 0:
+        pricing_warning = None
     commercial_fees_per_unit = (
         (selected_unit_price * commercial_fee_bps + 5000) // 10000
     )
@@ -288,6 +290,8 @@ def get_project_quote_preview(project_id: int) -> dict:
 
 def generate_project_quote_pdf(project_id: int, output_path: str) -> Path:
     data = get_project_quote_preview(project_id)
+    if data.get("pricing_warning") and data["selected_unit_price_cents"] <= 0:
+        raise ValueError(data["pricing_warning"])
     project, client, settings = data["project"], data["client"], data["settings"]
     destination = Path(output_path).expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,7 @@ from app.services.project_service import get_project
 from app.services.project_feasibility_service import get_project_feasibility
 from app.services.project_cost_service import list_project_cost_items
 from app.services.project_attachment_service import list_project_attachments
+from app.services.cost_settings_service import get_cost_settings
 from app.services.project_composition_service import (
     calculate_project_manufacturing_cost, calculate_project_composition_costs,
     list_project_components,
@@ -218,13 +219,30 @@ def get_project_quote_preview(project_id: int) -> dict:
         settings.get("target_margin_basis_points")
         if settings.get("target_margin_basis_points") is not None else 3500
     )))
-    suggested_price = (
-        (unit_cost_basis * 10000 + (10000 - target_margin_bps) // 2)
-        // (10000 - target_margin_bps)
-        if unit_cost_basis > 0 else 0
+    cost_settings = get_cost_settings()
+    commercial_fee_bps = (
+        cost_settings["payment_fee_basis_points"]
+        + cost_settings["marketplace_fee_basis_points"]
+        + cost_settings["sales_tax_basis_points"]
     )
+    available_bps = 10000 - target_margin_bps - commercial_fee_bps
+    pricing_warning = None
+    if available_bps <= 0:
+        suggested_price = 0
+        pricing_warning = (
+            "A margem alvo somada às taxas comerciais precisa ser inferior a 100%."
+        )
+    else:
+        suggested_price = (
+            (unit_cost_basis * 10000 + available_bps // 2) // available_bps
+            if unit_cost_basis > 0 else 0
+        )
     manual_price = int((feasibility or {}).get("expected_sale_price_cents") or 0)
     selected_unit_price = manual_price or suggested_price
+    commercial_fees_per_unit = (
+        (selected_unit_price * commercial_fee_bps + 5000) // 10000
+    )
+
     lines = _get_quote_lines(project_id, project, feasibility, selected_unit_price)
     total = sum(line["line_total_cents"] for line in lines)
     quote_date = settings.get("quote_date") or date.today().isoformat()
@@ -238,7 +256,9 @@ def get_project_quote_preview(project_id: int) -> dict:
             ).fetchone()
         client = dict(row) if row else None
     itemized_unit_cost = unit_cost_basis
-    itemized_unit_profit = selected_unit_price - itemized_unit_cost
+    itemized_unit_profit = (
+        selected_unit_price - itemized_unit_cost - commercial_fees_per_unit
+    )
     itemized_margin = (
         (itemized_unit_profit * 10000 + selected_unit_price // 2) // selected_unit_price
         if selected_unit_price > 0 else None
@@ -257,6 +277,9 @@ def get_project_quote_preview(project_id: int) -> dict:
         "suggested_unit_price_cents": suggested_price,
         "selected_unit_price_cents": selected_unit_price,
         "target_margin_basis_points": target_margin_bps,
+        "commercial_fee_basis_points": commercial_fee_bps,
+        "commercial_fees_per_unit_cents": commercial_fees_per_unit,
+        "pricing_warning": pricing_warning,
         "itemized_unit_profit_cents": itemized_unit_profit,
         "itemized_margin_basis_points": itemized_margin,
         "attachments": list_project_attachments(project_id),

@@ -26,6 +26,7 @@ from app.services.production_service import (
     register_production,
 )
 from app.services.recipe_cost_calculator import calculate_recipe_cost
+from app.services.cost_settings_service import calculate_production_cost_components
 
 
 class ProductionForm(QDialog):
@@ -233,8 +234,11 @@ class ProductionForm(QDialog):
             material_cost = 0
 
         product = self.products_by_id.get(self._selected_product_id(), {})
-        labor_cost = int(product.get("labor_cost_per_unit_cents") or 0) * quantity
-        variable_cost = int(product.get("variable_cost_per_unit_cents") or 0) * quantity
+        cost_components = calculate_production_cost_components(
+            product, material_cost, quantity
+        )
+        labor_cost = cost_components["labor_cost_cents"]
+        variable_cost = cost_components["variable_cost_cents"]
         total_cost = material_cost + labor_cost + variable_cost
 
         self.materials_table.setRowCount(len(stock["items"]))
@@ -265,7 +269,9 @@ class ProductionForm(QDialog):
             f"Custo estimado do lote: {self._format_currency(total_cost)}\n"
             f"Materiais: {self._format_currency(material_cost)}  |  "
             f"Mão de obra: {self._format_currency(labor_cost)}  |  "
-            f"Variáveis: {self._format_currency(variable_cost)}"
+            f"Energia: {self._format_currency(cost_components['energy_cost_cents'])}  |  "
+            f"Máquina/manutenção: {self._format_currency(cost_components['depreciation_cost_cents'] + cost_components['maintenance_cost_cents'])}  |  "
+            f"Perdas/outros: {self._format_currency(cost_components['waste_cost_cents'] + cost_components['other_variable_cost_cents'])}"
         )
         self.register_button.setEnabled(stock["sufficient"])
 

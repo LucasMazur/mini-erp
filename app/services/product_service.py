@@ -92,10 +92,15 @@ def create_product(
     image_path=None,
     labor_cost_per_unit_cents=0,
     variable_cost_per_unit_cents=0,
+    labor_minutes_milli_per_unit=0,
+    machine_minutes_milli_per_unit=0,
+    other_variable_cost_per_unit_cents=0,
 ):
     _validate_product(
         name, stock_unit_id, sale_price_cents, category_id,
         labor_cost_per_unit_cents, variable_cost_per_unit_cents,
+        labor_minutes_milli_per_unit, machine_minutes_milli_per_unit,
+        other_variable_cost_per_unit_cents,
     )
 
     with get_connection() as connection:

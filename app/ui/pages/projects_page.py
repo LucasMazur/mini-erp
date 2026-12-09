@@ -2,7 +2,7 @@ from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit,
-    QVBoxLayout, QWidget, QDateEdit, QTabWidget, QDoubleSpinBox,
+    QVBoxLayout, QWidget, QDateEdit, QTabWidget, QDoubleSpinBox, QCheckBox,
 )
 from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
@@ -28,6 +28,7 @@ class ProjectForm(QDialog):
     def __init__(self, parent=None, project=None):
         super().__init__(parent)
         self.project = project
+        self._legacy_client_name = None
         self.setWindowTitle("Editar projeto" if project else "Novo projeto")
         self.resize(760, 780)
         layout = QVBoxLayout(self)
@@ -59,9 +60,6 @@ class ProjectForm(QDialog):
         add_client.clicked.connect(self._new_client)
         client_row.addWidget(add_client)
         form.addRow("Cliente cadastrado", client_row)
-        self.client = QLineEdit()
-        self.client.setPlaceholderText("Nome livre (opcional, para registros antigos)")
-        form.addRow("Cliente / solicitante", self.client)
         self.kind = QComboBox()
         self.kind.addItem("Projeto para cliente", "cliente")
         self.kind.addItem("Projeto interno", "interno")
@@ -76,18 +74,23 @@ class ProjectForm(QDialog):
         for value in PROJECT_STATUSES:
             self.status.addItem(STATUS_LABELS[value], value)
         form.addRow("Etapa atual", self.status)
+        self.target_date_enabled = QCheckBox("Definir prazo")
+        self.target_date = QDateEdit()
+        self.target_date.setCalendarPopup(True)
+        self.target_date.setDisplayFormat("dd/MM/yyyy")
+        self.target_date.setDate(QDate.currentDate())
+        self.target_date.setEnabled(False)
+        target_row = QHBoxLayout()
+        target_row.addWidget(self.target_date)
+        target_row.addWidget(self.target_date_enabled)
+        target_row.addStretch()
+        self.target_date_enabled.toggled.connect(self.target_date.setEnabled)
+        form.addRow("Prazo desejado", target_row)
         self.entry_date = QDateEdit()
         self.entry_date.setCalendarPopup(True)
         self.entry_date.setDisplayFormat("dd/MM/yyyy")
         self.entry_date.setDate(QDate.currentDate())
         form.addRow("Data de entrada *", self.entry_date)
-        self.target_date = QDateEdit()
-        self.target_date.setCalendarPopup(True)
-        self.target_date.setDisplayFormat("dd/MM/yyyy")
-        self.target_date.setSpecialValueText("Não definido")
-        self.target_date.setMinimumDate(QDate(2000, 1, 1))
-        self.target_date.setDate(QDate(2000, 1, 1))
-        form.addRow("Prazo desejado", self.target_date)
         tabs.addTab(basic, "Dados do projeto")
 
         brief = QWidget()
@@ -263,7 +266,7 @@ class ProjectForm(QDialog):
     def _load(self, p):
         self.code.setText(p.get("code") or "")
         self.name.setText(p["name"] or "")
-        self.client.setText(p.get("client_name") or "")
+        self._legacy_client_name = p.get("client_name") if not p.get("client_id") else None
         self._load_clients(p.get("client_id"))
         self.kind.setCurrentIndex(self.kind.findData(p["project_type"]))
         self.responsible.setText(p.get("responsible") or "")
@@ -272,6 +275,10 @@ class ProjectForm(QDialog):
         self.entry_date.setDate(QDate.fromString(p["entry_date"], "yyyy-MM-dd"))
         if p.get("target_date"):
             self.target_date.setDate(QDate.fromString(p["target_date"], "yyyy-MM-dd"))
+            self.target_date_enabled.setChecked(True)
+        else:
+            self.target_date.setDate(QDate.currentDate())
+            self.target_date_enabled.setChecked(False)
         for widget, key in ((self.objective,"objective"),(self.need,"client_need"),
             (self.scope,"scope"),(self.deliverables,"deliverables"),
             (self.constraints,"constraints"),(self.notes,"notes")):
@@ -299,14 +306,14 @@ class ProjectForm(QDialog):
         target = self.target_date.date()
         values = {
             "name": self.name.text().strip(),
-            "client_name": self.client.text().strip() or None,
+            "client_name": self._legacy_client_name if not self.client_link.currentData() else None,
             "client_id": self.client_link.currentData(),
             "project_type": self.kind.currentData(),
             "responsible": self.responsible.text().strip() or None,
             "priority": self.priority.currentData(),
             "status": self.status.currentData(),
             "entry_date": self.entry_date.date().toString("yyyy-MM-dd"),
-            "target_date": target.toString("yyyy-MM-dd") if target > QDate(2000,1,1) else None,
+            "target_date": target.toString("yyyy-MM-dd") if self.target_date_enabled.isChecked() else None,
             "objective": self.objective.toPlainText().strip() or None,
             "client_need": self.need.toPlainText().strip() or None,
             "scope": self.scope.toPlainText().strip() or None,

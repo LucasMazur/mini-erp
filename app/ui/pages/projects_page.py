@@ -75,11 +75,12 @@ class ProjectComponentForm(QDialog):
         buttons.addStretch()
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
-        save = QPushButton("Adicionar componente")
-        save.setObjectName("primary_button")
-        save.clicked.connect(self.accept)
+        self.save_button = QPushButton("Adicionar componente")
+        self.save_button.setObjectName("primary_button")
+        self.save_button.setEnabled(False)
+        self.save_button.clicked.connect(self.accept)
         buttons.addWidget(cancel)
-        buttons.addWidget(save)
+        buttons.addWidget(self.save_button)
         layout.addLayout(buttons)
         self.material.currentIndexChanged.connect(self._update_material_info)
         self._update_material_info()
@@ -105,7 +106,9 @@ class ProjectComponentForm(QDialog):
         valuation = get_stock_valuation("material", int(material_id))
         average = valuation["average_cost_cents_per_milli"]
         unit_cost_cents = round(float(average) * 1000)
-        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
+        has_cost = valuation["quantity_milli"] > 0 and unit_cost_cents > 0
+        self.save_button.setEnabled(has_cost)
+        if not has_cost:
             self.cost_info.setText(
                 "Sem custo médio válido no estoque. Registre uma compra desse material."
             )

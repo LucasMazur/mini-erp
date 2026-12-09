@@ -25,6 +25,7 @@ from app.ui.pages.sellers_page import SellersPage
 from app.ui.pages.reports_page import ReportsPage
 from app.ui.pages.financial_control_page import FinancialControlPage
 from app.ui.pages.projects_page import ProjectsPage
+from app.ui.dialogs.cost_settings_dialog import CostSettingsDialog
 
 
 class MainWindow(QMainWindow):
@@ -240,6 +241,11 @@ class MainWindow(QMainWindow):
             local_status.setStyleSheet("color: #ff6b6b; font-weight: bold;")
         layout.addWidget(local_status)
 
+        costs_button = QPushButton("⚙ Custos")
+        costs_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        costs_button.clicked.connect(self._open_cost_settings)
+        layout.addWidget(costs_button)
+
         sale_button = QPushButton("+ Nova venda")
         self.sale_button = sale_button
         sale_button.setObjectName("topbar_action")
@@ -247,6 +253,15 @@ class MainWindow(QMainWindow):
         sale_button.clicked.connect(lambda: self._navigate_to(6))
         layout.addWidget(sale_button)
         return topbar
+
+    def _open_cost_settings(self):
+        dialog = CostSettingsDialog(self)
+        if dialog.exec():
+            # Refresh the production page so the next preview uses updated rates.
+            page = self.pages.widget(5)
+            refresh = getattr(page, "refresh_data", None)
+            if callable(refresh):
+                refresh()
 
     def _navigate_to(self, index):
         self.pages.setCurrentIndex(index)

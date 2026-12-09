@@ -303,7 +303,11 @@ class PurchaseForm(QDialog):
                     QTableWidgetItem(str(value)),
                 )
 
-            remove_button = QPushButton("Remover")
+            remove_button = QPushButton("Excluir")
+            remove_button.setObjectName("danger_button")
+            remove_button.setToolTip("Excluir este item da compra")
+            remove_button.setMinimumSize(88, 34)
+            remove_button.setMaximumWidth(110)
             remove_button.clicked.connect(
                 lambda checked=False, index=row:
                 self._remove_item(index)
@@ -314,6 +318,7 @@ class PurchaseForm(QDialog):
                 4,
                 remove_button,
             )
+            self.items_table.setRowHeight(row, 48)
 
 
     def _remove_item(self, index):

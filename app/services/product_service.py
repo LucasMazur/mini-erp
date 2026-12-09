@@ -237,7 +237,10 @@ def update_product(
                     notes = ?,
                     image_path = ?,
                     labor_cost_per_unit_cents = ?,
-                    variable_cost_per_unit_cents = ?
+                    variable_cost_per_unit_cents = ?,
+                    labor_minutes_milli_per_unit = ?,
+                    machine_minutes_milli_per_unit = ?,
+                    other_variable_cost_per_unit_cents = ?
                 WHERE id = ?
                 """,
                 (
@@ -250,6 +253,9 @@ def update_product(
                     image_path,
                     labor_cost_per_unit_cents,
                     variable_cost_per_unit_cents,
+                    labor_minutes_milli_per_unit,
+                    machine_minutes_milli_per_unit,
+                    other_variable_cost_per_unit_cents,
                     product_id,
                 ),
             )

@@ -40,8 +40,9 @@ def _project_snapshot_data(project_id):
     stock_snapshot = {}
     for material_id in sorted(material_ids):
         valuation = get_stock_valuation("material", material_id)
+        average = valuation["average_cost_cents_per_milli"]
         stock_snapshot[str(material_id)] = [
-            int(valuation["quantity_milli"]), int(valuation["value_cents"])
+            int(average.numerator), int(average.denominator)
         ]
     with get_connection() as connection:
         project_cost_items = [
@@ -214,9 +215,12 @@ def launch_approved_project(project_id):
             material, _unit_cost = _unit_cost_for_material(connection, material_id)
             current_balances = _get_balances(connection, "material_id", material_id)
             approved_stock = approved_data.get("stock_valuation", {}).get(str(material_id))
+            current_average = (
+                Fraction(current_balances["value_cents"], current_balances["quantity_milli"])
+                if current_balances["quantity_milli"] > 0 else Fraction(0, 1)
+            )
             current_stock = [
-                int(current_balances["quantity_milli"]),
-                int(current_balances["value_cents"]),
+                int(current_average.numerator), int(current_average.denominator)
             ]
             if approved_stock != current_stock:
                 raise ValueError(

@@ -249,6 +249,8 @@ def production_db(tmp_path, monkeypatch):
             CREATE TABLE products (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
+                labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
+                variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 active INTEGER NOT NULL DEFAULT 1
             );
 
@@ -285,6 +287,8 @@ def production_db(tmp_path, monkeypatch):
                 recipe_version_number INTEGER NOT NULL,
                 quantity_milli INTEGER NOT NULL,
                 total_cost_cents INTEGER NOT NULL,
+                labor_cost_cents INTEGER NOT NULL DEFAULT 0,
+                variable_cost_cents INTEGER NOT NULL DEFAULT 0,
                 occurred_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 notes TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP

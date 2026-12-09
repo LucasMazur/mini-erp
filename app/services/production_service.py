@@ -3,6 +3,7 @@ from fractions import Fraction
 
 from app.database.connection import get_connection
 from app.services.recipe_service import get_recipe
+from app.services.cost_settings_service import calculate_production_cost_components
 from app.services.stock_service import (
     _get_balances,
     _register_stock_movement,
@@ -130,7 +131,10 @@ def _validate_production_data(
         """
         SELECT id, name,
                labor_cost_per_unit_cents,
-               variable_cost_per_unit_cents
+               variable_cost_per_unit_cents,
+               labor_minutes_milli_per_unit,
+               machine_minutes_milli_per_unit,
+               other_variable_cost_per_unit_cents
         FROM products
         WHERE id = ? AND active = 1
         """,
@@ -385,24 +389,31 @@ def register_production(
                 ),
             )
 
-        labor_cost_cents = (
-            int(data["product"]["labor_cost_per_unit_cents"] or 0) * quantity
+        material_cost_cents = total_cost_cents
+        cost_components = calculate_production_cost_components(
+            data["product"], material_cost_cents, quantity
         )
-        variable_cost_cents = (
-            int(data["product"]["variable_cost_per_unit_cents"] or 0) * quantity
-        )
-        total_cost_cents += labor_cost_cents + variable_cost_cents
+        labor_cost_cents = cost_components["labor_cost_cents"]
+        variable_cost_cents = cost_components["variable_cost_cents"]
+        total_cost_cents = material_cost_cents + labor_cost_cents + variable_cost_cents
 
         connection.execute(
             """
             UPDATE productions
             SET total_cost_cents = ?, labor_cost_cents = ?,
-                variable_cost_cents = ?
+                variable_cost_cents = ?, energy_cost_cents = ?,
+                depreciation_cost_cents = ?, maintenance_cost_cents = ?,
+                waste_cost_cents = ?, other_variable_cost_cents = ?
             WHERE id = ?
             """,
             (
-                total_cost_cents, labor_cost_cents,
-                variable_cost_cents, production_id,
+                total_cost_cents, labor_cost_cents, variable_cost_cents,
+                cost_components["energy_cost_cents"],
+                cost_components["depreciation_cost_cents"],
+                cost_components["maintenance_cost_cents"],
+                cost_components["waste_cost_cents"],
+                cost_components["other_variable_cost_cents"],
+                production_id,
             ),
         )
 

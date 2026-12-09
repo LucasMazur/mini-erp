@@ -98,7 +98,7 @@ def calculate_production_cost_components(product, material_cost_cents, quantity)
         round(
             settings["machine_purchase_cost_cents"]
             * machine_total_minutes_milli
-            / (lifetime_hours * 60_000_000)
+            / (lifetime_hours * 60_000)
         )
         if lifetime_hours > 0 else 0
     )

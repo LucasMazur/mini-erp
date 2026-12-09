@@ -1011,6 +1011,33 @@ def initialize_database() -> None:
             CHECK (other_variable_cost_per_unit_cents >= 0)
             """,
         ],
+        27: [
+            """
+            ALTER TABLE productions
+            ADD COLUMN energy_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (energy_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN depreciation_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (depreciation_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN maintenance_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (maintenance_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN waste_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (waste_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN other_variable_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (other_variable_cost_cents >= 0)
+            """,
+        ],
         ],
     }
 

@@ -631,6 +631,9 @@ class ProjectsPage(QWidget):
         self.edit_btn.setEnabled(selected)
         self.workspace_btn.setEnabled(selected)
 
+    def open_new_project(self):
+        self._new()
+
     def _new(self):
         if ProjectForm(self).exec():
             self.refresh_data()

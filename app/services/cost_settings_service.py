@@ -61,7 +61,6 @@ def save_cost_settings(values):
 
 def calculate_production_cost_components(product, material_cost_cents, quantity):
     """Calculate batch labor and variable costs from global rates and product usage."""
-    settings = get_cost_settings()
     labor_minutes = int(product.get("labor_minutes_milli_per_unit") or 0)
     machine_minutes = int(product.get("machine_minutes_milli_per_unit") or 0)
     other_cost_per_unit = int(product.get("other_variable_cost_per_unit_cents") or 0)
@@ -81,6 +80,7 @@ def calculate_production_cost_components(product, material_cost_cents, quantity)
             "variable_cost_cents": variable,
         }
 
+    settings = get_cost_settings()
     labor_total_minutes_milli = labor_minutes * quantity
     machine_total_minutes_milli = machine_minutes * quantity
     labor = round(
@@ -105,7 +105,7 @@ def calculate_production_cost_components(product, material_cost_cents, quantity)
     maintenance = round(
         settings["maintenance_cost_per_machine_hour_cents"]
         * machine_total_minutes_milli
-        / 60_000_000
+        / 60_000
     )
     waste = round(
         material_cost_cents * settings["material_waste_basis_points"] / 10_000

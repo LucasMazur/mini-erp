@@ -246,6 +246,12 @@ class MainWindow(QMainWindow):
         costs_button.clicked.connect(self._open_cost_settings)
         layout.addWidget(costs_button)
 
+        project_button = QPushButton("+ Novo projeto")
+        self.project_button = project_button
+        project_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        project_button.clicked.connect(self._open_new_project)
+        layout.addWidget(project_button)
+
         sale_button = QPushButton("+ Nova venda")
         self.sale_button = sale_button
         sale_button.setObjectName("topbar_action")
@@ -253,6 +259,13 @@ class MainWindow(QMainWindow):
         sale_button.clicked.connect(lambda: self._navigate_to(6))
         layout.addWidget(sale_button)
         return topbar
+
+    def _open_new_project(self):
+        self._navigate_to(12)
+        page = self.pages.widget(12)
+        open_new = getattr(page, "open_new_project", None)
+        if callable(open_new):
+            open_new()
 
     def _open_cost_settings(self):
         dialog = CostSettingsDialog(self)
@@ -309,3 +322,5 @@ class MainWindow(QMainWindow):
         self.current_page_subtitle.setVisible(not narrow)
         self.sale_button.setText("+" if narrow else "+ Nova venda")
         self.sale_button.setToolTip("Nova venda")
+        self.project_button.setText("+" if narrow else "+ Novo projeto")
+        self.project_button.setToolTip("Novo projeto")

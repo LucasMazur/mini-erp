@@ -142,3 +142,6 @@ def test_approval_can_be_recorded_when_material_stock_is_empty(
     )
 
     set_project_approval(project_launch_db, APPROVAL_NOT_APPROVED)
+
+def test_projects_page_module_imports():
+    import app.ui.pages.projects_page  # noqa: F401

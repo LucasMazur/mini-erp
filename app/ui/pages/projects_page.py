@@ -442,10 +442,6 @@ class ProjectForm(QDialog):
         waste = self._format_brl(manufacturing["waste_cost_cents"])
         unit_cost = self._format_brl(result["fully_loaded_unit_cost_cents"])
         margin = 3500
-        suggested = (
-            (result["fully_loaded_unit_cost_cents"] * 10000 + (10000-margin)//2)
-            // (10000-margin)
-        )
         settings = get_cost_settings()
         fee_bps = (
             settings["payment_fee_basis_points"]

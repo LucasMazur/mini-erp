@@ -20,11 +20,16 @@ def project_db(tmp_path, monkeypatch):
                 entity TEXT PRIMARY KEY, prefix TEXT NOT NULL,
                 last_value INTEGER NOT NULL
             );
+            CREATE TABLE clients (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            );
             CREATE TABLE projects (
                 id INTEGER PRIMARY KEY,
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 client_name TEXT,
+                client_id INTEGER,
                 project_type TEXT NOT NULL,
                 responsible TEXT,
                 priority TEXT NOT NULL,

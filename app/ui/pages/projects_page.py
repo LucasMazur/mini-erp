@@ -546,9 +546,6 @@ class ProjectForm(QDialog):
             // available_bps
             if available_bps > 0 else 0
         )
-        price = self._format_brl(
-            int(values["expected_sale_price_cents"] or suggested)
-        )
         warnings = []
         if available_bps <= 0:
             warnings.append("⚠ Margem e taxas globais somam 100% ou mais; ajuste os percentuais.")

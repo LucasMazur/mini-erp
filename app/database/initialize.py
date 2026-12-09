@@ -1074,7 +1074,6 @@ def initialize_database() -> None:
             """,
             "CREATE INDEX idx_project_material_components_project ON project_material_components(project_id, id)",
         ],
-        ],
     }
 
     with get_connection() as connection:

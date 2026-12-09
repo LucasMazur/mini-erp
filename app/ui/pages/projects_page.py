@@ -219,6 +219,10 @@ class ProjectForm(QDialog):
         self.filament_material = QComboBox()
         self.filament_material.addItem("Selecione o material principal", None)
         for material in list_materials():
+            if (material.get("unit_symbol") or "").strip().lower() not in (
+                "g", "gr", "gram", "grama", "gramas"
+            ):
+                continue
             self.filament_material.addItem(
                 f"{material['code']} • {material['name']} ({material['unit_symbol']})",
                 material["id"],
@@ -232,7 +236,7 @@ class ProjectForm(QDialog):
         self.primary_material_info = QLabel("Custo médio: selecione uma matéria-prima")
         self.primary_material_info.setWordWrap(True)
         feasibility_form.addRow("Custo da matéria-prima", self.primary_material_info)
-        feasibility_form.addRow("Peso da peça", self.piece_weight)
+        feasibility_form.addRow("Peso do filamento por peça", self.piece_weight)
 
         self.components_table = QTableWidget(0, 5)
         self.components_table.setHorizontalHeaderLabels(

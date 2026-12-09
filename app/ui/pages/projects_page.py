@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit,
     QVBoxLayout, QWidget, QDateEdit, QTabWidget, QDoubleSpinBox, QCheckBox,
+    QScrollArea,
 )
 from app.services.project_service import (
     create_project, update_project, list_projects, get_project,
@@ -165,8 +166,8 @@ class ProjectForm(QDialog):
         brief_form.addRow("Observações", self.notes)
         tabs.addTab(brief, "Briefing")
 
-        feasibility = QWidget()
-        feasibility_layout = QVBoxLayout(feasibility)
+        feasibility_content = QWidget()
+        feasibility_layout = QVBoxLayout(feasibility_content)
         feasibility_form = QFormLayout()
         self.filament_material = QComboBox()
         self.filament_material.addItem("Selecione o material principal", None)
@@ -248,7 +249,10 @@ class ProjectForm(QDialog):
         self.feasibility_summary.setObjectName("page_subtitle")
         self.feasibility_summary.setWordWrap(True)
         feasibility_form.addRow("Formação do preço", self.feasibility_summary)
-        tabs.addTab(feasibility, "Viabilidade")
+        feasibility_scroll = QScrollArea()
+        feasibility_scroll.setWidgetResizable(True)
+        feasibility_scroll.setWidget(feasibility_content)
+        tabs.addTab(feasibility_scroll, "Viabilidade")
         self.components = []
         self._legacy_feasibility_values = {
             "project_materials_cents": 0,

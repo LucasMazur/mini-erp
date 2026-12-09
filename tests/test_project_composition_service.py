@@ -47,7 +47,7 @@ def test_unit_manufacturing_cost_includes_material_labor_and_global_variables(mo
     monkeypatch.setattr(
         service,
         "calculate_production_cost_components",
-        lambda product, material_cost_cents, quantity: {
+        lambda product, material_cost_cents, quantity, force_usage_model=False: {
             "labor_cost_cents": 120,
             "energy_cost_cents": 10,
             "depreciation_cost_cents": 20,

@@ -988,6 +988,7 @@ def initialize_database() -> None:
             """,
             "DROP TABLE project_cost_items_old",
             "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+        ],
         26: [
             """
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -1037,7 +1038,6 @@ def initialize_database() -> None:
             ADD COLUMN other_variable_cost_cents INTEGER NOT NULL DEFAULT 0
             CHECK (other_variable_cost_cents >= 0)
             """,
-        ],
         ],
     }
 

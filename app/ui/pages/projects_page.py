@@ -473,17 +473,34 @@ class ProjectForm(QDialog):
             widget.setPlainText(p.get(key) or "")
         estimate = get_project_feasibility(p["id"])
         if estimate:
+            self._legacy_feasibility_values = {
+                "project_materials_cents": estimate["project_materials_cents"],
+                "prototype_cost_cents": estimate["prototype_cost_cents"],
+                "outsourced_cost_cents": estimate["outsourced_cost_cents"],
+                "other_project_cost_cents": estimate["other_project_cost_cents"],
+            }
             self.estimate_hours.setValue(estimate["labor_hours_milli"] / 1000)
-            self.hourly_rate.setValue(estimate["hourly_rate_cents"] / 100)
-            self.project_materials.setValue(estimate["project_materials_cents"] / 100)
-            self.prototype_cost.setValue(estimate["prototype_cost_cents"] / 100)
-            self.outsourced_cost.setValue(estimate["outsourced_cost_cents"] / 100)
-            self.other_project_cost.setValue(estimate["other_project_cost_cents"] / 100)
+            self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
             self.contingency.setValue(estimate["contingency_basis_points"] / 100)
-            self.manufacturing_unit_cost.setValue(estimate["manufacturing_unit_cost_cents"] / 100)
             self.planned_quantity.setValue(estimate["planned_quantity_milli"] / 1000)
             self.sale_price.setValue(estimate["expected_sale_price_cents"] / 100)
+            self.piece_weight.setValue(estimate.get("piece_weight_grams_milli", 0) / 1000)
+            self.labor_minutes.setValue(estimate.get("labor_minutes_milli_per_unit", 0) / 1000)
+            self.machine_minutes.setValue(estimate.get("machine_minutes_milli_per_unit", 0) / 1000)
+            if estimate.get("filament_material_id"):
+                self.filament_material.setCurrentIndex(
+                    self.filament_material.findData(estimate["filament_material_id"])
+                )
             self.feasibility_notes.setPlainText(estimate.get("notes") or "")
+        self.components = [
+            {
+                "material_id": item["material_id"],
+                "quantity_milli": item["quantity_milli"],
+                "unit_cost_override_cents": item.get("unit_cost_override_cents"),
+            }
+            for item in list_project_components(p["id"])
+        ]
+        self._refresh_components_table()
         self._update_feasibility_summary()
 
     def _save(self):
@@ -515,6 +532,7 @@ class ProjectForm(QDialog):
                 update_project(project_id, **values)
             else:
                 project_id = create_project(**values)
+            save_project_components(project_id, self._component_values())
             if self._has_feasibility_input():
                 save_project_feasibility(project_id, **self._feasibility_values())
         except (ValueError, KeyError) as error:

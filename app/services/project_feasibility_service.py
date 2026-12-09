@@ -1,8 +1,11 @@
 from app.database.connection import get_connection
+from app.services.project_composition_service import (
+    calculate_project_manufacturing_cost, list_project_components,
+)
 
 
 def calculate_feasibility(values: dict) -> dict:
-    """Calcula custo único do projeto e custo unitário com rateio."""
+    """Calcula custos fixos do projeto, rateio e margem por unidade."""
     hours_milli = max(0, int(values.get("labor_hours_milli", 0)))
     hourly_rate_cents = max(0, int(values.get("hourly_rate_cents", 0)))
     labor_cost = (hours_milli * hourly_rate_cents + 500) // 1000
@@ -63,7 +66,6 @@ def get_project_feasibility(project_id: int) -> dict | None:
 
 
 def save_project_feasibility(project_id: int, **values) -> dict:
-    calculated = calculate_feasibility(values)
     with get_connection() as connection:
         exists = connection.execute(
             "SELECT id FROM projects WHERE id = ?", (project_id,)
@@ -71,6 +73,26 @@ def save_project_feasibility(project_id: int, **values) -> dict:
         if exists is None:
             raise ValueError("Projeto não encontrado.")
 
+    components = list_project_components(project_id)
+    calculation_values = dict(values)
+    calculation_values["project_id"] = project_id
+    has_composition = bool(
+        values.get("filament_material_id")
+        or int(values.get("piece_weight_grams_milli", 0))
+        or components
+        or int(values.get("labor_minutes_milli_per_unit", 0))
+        or int(values.get("machine_minutes_milli_per_unit", 0))
+    )
+    if has_composition:
+        manufacturing = calculate_project_manufacturing_cost(
+            calculation_values, components=components
+        )
+        calculation_values["manufacturing_unit_cost_cents"] = (
+            manufacturing["total_unit_cost_cents"]
+        )
+
+    calculated = calculate_feasibility(calculation_values)
+    with get_connection() as connection:
         connection.execute(
             """INSERT INTO project_feasibility (
                 project_id, labor_hours_milli, hourly_rate_cents,
@@ -79,8 +101,10 @@ def save_project_feasibility(project_id: int, **values) -> dict:
                 contingency_basis_points, manufacturing_unit_cost_cents,
                 planned_quantity_milli, expected_sale_price_cents,
                 estimated_project_cost_cents, fully_loaded_unit_cost_cents,
-                estimated_unit_profit_cents, gross_margin_basis_points, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                estimated_unit_profit_cents, gross_margin_basis_points, notes,
+                filament_material_id, piece_weight_grams_milli,
+                labor_minutes_milli_per_unit, machine_minutes_milli_per_unit
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id) DO UPDATE SET
                 labor_hours_milli=excluded.labor_hours_milli,
                 hourly_rate_cents=excluded.hourly_rate_cents,
@@ -97,6 +121,10 @@ def save_project_feasibility(project_id: int, **values) -> dict:
                 estimated_unit_profit_cents=excluded.estimated_unit_profit_cents,
                 gross_margin_basis_points=excluded.gross_margin_basis_points,
                 notes=excluded.notes,
+                filament_material_id=excluded.filament_material_id,
+                piece_weight_grams_milli=excluded.piece_weight_grams_milli,
+                labor_minutes_milli_per_unit=excluded.labor_minutes_milli_per_unit,
+                machine_minutes_milli_per_unit=excluded.machine_minutes_milli_per_unit,
                 updated_at=CURRENT_TIMESTAMP""",
             (
                 project_id,
@@ -107,7 +135,7 @@ def save_project_feasibility(project_id: int, **values) -> dict:
                 int(values.get("outsourced_cost_cents", 0)),
                 int(values.get("other_project_cost_cents", 0)),
                 int(values.get("contingency_basis_points", 0)),
-                int(values.get("manufacturing_unit_cost_cents", 0)),
+                int(calculation_values.get("manufacturing_unit_cost_cents", 0)),
                 int(values.get("planned_quantity_milli", 1000)),
                 int(values.get("expected_sale_price_cents", 0)),
                 calculated["estimated_project_cost_cents"],
@@ -115,6 +143,10 @@ def save_project_feasibility(project_id: int, **values) -> dict:
                 calculated["estimated_unit_profit_cents"],
                 calculated["gross_margin_basis_points"],
                 values.get("notes") or None,
+                values.get("filament_material_id"),
+                int(values.get("piece_weight_grams_milli", 0)),
+                int(values.get("labor_minutes_milli_per_unit", 0)),
+                int(values.get("machine_minutes_milli_per_unit", 0)),
             ),
         )
     return calculated

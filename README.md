@@ -195,3 +195,37 @@ GitHub: [@LucasMazur](https://github.com/LucasMazur)
 ---
 
 *MAZURON ERP — Mais controle para o seu negócio.*
+
+## Clientes, projetos personalizados e orçamento
+
+- Cadastro reutilizável de clientes com CPF/CNPJ, contato, e-mail, endereço e observações.
+- Vínculo do cliente ao projeto, mantendo compatibilidade com projetos antigos que tinham o nome digitado livremente.
+- Área de arquivos do projeto: protótipos, referências, entregáveis e outros arquivos. Os anexos são copiados para `data/projects/<código-do-projeto>/` para manter os arquivos organizados junto ao banco local.
+- Custos itemizados da viabilidade: materiais, mão de obra, impressão, uso/depreciação de equipamento, energia elétrica, acabamento, protótipos, terceirização e outros custos.
+- Estrutura inicial de custos pré-preenchida (modelagem, preparação/testes, material, impressão, equipamento, energia, protótipos, acabamento/pintura, montagem, ferragens, embalagem, terceirização e entrega), com itens editáveis e subtotal automático.
+- Cálculo de custo total, contingência, custo por unidade, preço sugerido por margem bruta e resultado estimado.
+- Itens comerciais editáveis e geração de proposta em PDF com dados do cliente, escopo, prazo, validade, condições comerciais e assinatura.
+- O orçamento usa 30 dias de validade por padrão. A marca/empresa, dados comerciais, margem e condições podem ser configurados por projeto.
+
+Na tela **Projetos**, cadastre ou selecione um cliente, salve o projeto e abra **Arquivos / custos / orçamento** para anexar referências, detalhar custos e gerar a proposta PDF.
+
+## Custo completo de produção
+
+- No cadastro de cada produto, configure **mão de obra por unidade** e **custos variáveis por unidade** (energia elétrica, consumíveis, desgaste da máquina, perdas e outros gastos variáveis).
+- Ao registrar uma produção, o custo estimado mostra materiais, mão de obra e variáveis separadamente.
+- O custo total registrado no lote e o valor financeiro de entrada no estoque do produto acabado incluem os três componentes. A tela de histórico de produção também exibe mão de obra e variáveis em colunas próprias.
+- Os valores são copiados para o registro de produção no momento do lançamento. Alterar o cadastro do produto afeta as próximas produções, não reescreve o histórico.
+- Para projetos personalizados, a viabilidade possui itens editáveis de mão de obra, energia e custos variáveis. Todos os itens preenchidos entram no custo do orçamento.
+
+
+## Ambiente de testes (banco separado)
+
+O banco oficial é `data/mini_erp.db`. Para proteger os dados reais, os testes automatizados iniciam com `MINI_ERP_ENV=test` (configurado em `tests/conftest.py`) e usam `data/mini_erp_test.db`.
+
+Para abrir o aplicativo em modo de teste, use:
+
+```powershell
+python -m app.main --test
+```
+
+A janela identifica visualmente o ambiente de teste. Para operação normal, execute `python -m app.main`, que usa o banco oficial.

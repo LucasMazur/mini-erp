@@ -8,6 +8,17 @@ PROJECT_STATUSES = (
 PROJECT_PRIORITIES = ("baixa", "normal", "alta", "urgente")
 
 
+def _client_snapshot(connection, client_id):
+    if not client_id:
+        return None
+    row = connection.execute(
+        "SELECT name FROM clients WHERE id=?", (client_id,)
+    ).fetchone()
+    if row is None:
+        raise ValueError("Cliente não encontrado.")
+    return row["name"]
+
+
 def create_project(**values) -> int:
     name = (values.get("name") or "").strip()
     if not name:
@@ -18,15 +29,19 @@ def create_project(**values) -> int:
         raise ValueError("Status inválido.")
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        client_id = values.get("client_id") or None
+        client_name = _client_snapshot(connection, client_id) or (
+            values.get("client_name") or None
+        )
         code = generate_next_code(connection, "projects", "PRJ")
         cursor = connection.execute(
             """INSERT INTO projects (
-                code, name, client_name, project_type, responsible, priority,
-                status, entry_date, target_date, objective, client_need,
+                code, name, client_name, client_id, project_type, responsible,
+                priority, status, entry_date, target_date, objective, client_need,
                 scope, deliverables, constraints, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                code, name, values.get("client_name") or None,
+                code, name, client_name, client_id,
                 values.get("project_type", "cliente"),
                 values.get("responsible") or None,
                 values.get("priority", "normal"), values.get("status", "entrada"),
@@ -48,14 +63,17 @@ def update_project(project_id: int, **values) -> None:
     if values.get("status") not in PROJECT_STATUSES:
         raise ValueError("Status inválido.")
     with get_connection() as connection:
+        client_id = values.get("client_id") or None
+        client_name = _client_snapshot(connection, client_id) or (
+            values.get("client_name") or None
+        )
         cursor = connection.execute(
-            """UPDATE projects SET name=?, client_name=?, project_type=?,
+            """UPDATE projects SET name=?, client_name=?, client_id=?, project_type=?,
             responsible=?, priority=?, status=?, entry_date=?, target_date=?,
             objective=?, client_need=?, scope=?, deliverables=?, constraints=?,
             notes=?, updated_at=CURRENT_TIMESTAMP WHERE id=?""",
             (
-                name, values.get("client_name") or None,
-                values.get("project_type", "cliente"),
+                name, client_name, client_id, values.get("project_type", "cliente"),
                 values.get("responsible") or None, values["priority"],
                 values["status"], values["entry_date"],
                 values.get("target_date") or None,
@@ -71,22 +89,30 @@ def update_project(project_id: int, **values) -> None:
 
 def list_projects(search: str = "", status: str = "", priority: str = "") -> list[dict]:
     term = f"%{search.strip()}%"
-    query = """SELECT * FROM projects WHERE
-        (code LIKE ? OR name LIKE ? OR client_name LIKE ?)"""
-    params = [term, term, term]
+    query = """SELECT p.*, c.name AS linked_client_name,
+        COALESCE(c.name, p.client_name) AS client_display_name
+        FROM projects p LEFT JOIN clients c ON c.id=p.client_id
+        WHERE (p.code LIKE ? OR p.name LIKE ?
+        OR p.client_name LIKE ? OR c.name LIKE ?)"""
+    params = [term, term, term, term]
     if status:
-        query += " AND status = ?"
+        query += " AND p.status = ?"
         params.append(status)
     if priority:
-        query += " AND priority = ?"
+        query += " AND p.priority = ?"
         params.append(priority)
-    query += """ ORDER BY CASE priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1
-        WHEN 'normal' THEN 2 ELSE 3 END, target_date IS NULL, target_date, id DESC"""
+    query += """ ORDER BY CASE p.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1
+        WHEN 'normal' THEN 2 ELSE 3 END, p.target_date IS NULL, p.target_date, p.id DESC"""
     with get_connection() as connection:
         return [dict(row) for row in connection.execute(query, params).fetchall()]
 
 
 def get_project(project_id: int) -> dict | None:
     with get_connection() as connection:
-        row = connection.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+        row = connection.execute(
+            """SELECT p.*, c.name AS linked_client_name,
+            COALESCE(c.name, p.client_name) AS client_display_name
+            FROM projects p LEFT JOIN clients c ON c.id=p.client_id
+            WHERE p.id=?""", (project_id,)
+        ).fetchone()
         return dict(row) if row else None

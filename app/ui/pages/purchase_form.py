@@ -303,17 +303,23 @@ class PurchaseForm(QDialog):
                     QTableWidgetItem(str(value)),
                 )
 
-            remove_button = QPushButton("Remover")
+            remove_button = QPushButton("Excluir")
+            remove_button.setObjectName("danger_button")
+            remove_button.setToolTip("Excluir este item da compra")
+            remove_button.setMinimumSize(88, 34)
+            remove_button.setMaximumWidth(110)
             remove_button.clicked.connect(
                 lambda checked=False, index=row:
                 self._remove_item(index)
             )
 
-            self.items_table.setCellWidget(
-                row,
-                4,
-                remove_button,
-            )
+            action_cell = QWidget()
+            action_layout = QHBoxLayout(action_cell)
+            action_layout.setContentsMargins(4, 3, 4, 3)
+            action_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            action_layout.addWidget(remove_button)
+            self.items_table.setCellWidget(row, 4, action_cell)
+            self.items_table.setRowHeight(row, 48)
 
 
     def _remove_item(self, index):

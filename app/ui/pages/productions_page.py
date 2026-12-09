@@ -51,9 +51,10 @@ class ProductionsPage(QWidget):
         layout.addLayout(toolbar)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(7)
+        self.table.setColumnCount(9)
         self.table.setHorizontalHeaderLabels([
-            "Data", "Produto", "Receita", "Versão", "Quantidade", "Custo total", "Situação"
+            "Data", "Produto", "Receita", "Versão", "Quantidade",
+            "Mão de obra", "Custos variáveis", "Custo total", "Situação"
         ])
         self.table.setEditTriggers(
             QTableWidget.EditTrigger.NoEditTriggers
@@ -73,6 +74,8 @@ class ProductionsPage(QWidget):
         header.setSectionResizeMode(4, header.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(5, header.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(6, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(7, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(8, header.ResizeMode.ResizeToContents)
         self.table.itemSelectionChanged.connect(self._update_actions)
         layout.addWidget(self.table)
 
@@ -105,6 +108,8 @@ class ProductionsPage(QWidget):
                 production["recipe_name_snapshot"],
                 str(production["recipe_version_number"]),
                 str(quantity),
+                self._format_currency(production.get("labor_cost_cents", 0)),
+                self._format_currency(production.get("variable_cost_cents", 0)),
                 self._format_currency(production["total_cost_cents"]),
                 "Estornada" if production.get("is_reversed") else "Concluída",
             ]
@@ -113,7 +118,7 @@ class ProductionsPage(QWidget):
                 item = QTableWidgetItem(str(value))
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, production["id"])
-                if column in (3, 4, 5):
+                if column in (3, 4, 5, 6, 7):
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignRight
                         | Qt.AlignmentFlag.AlignVCenter
@@ -127,7 +132,7 @@ class ProductionsPage(QWidget):
         selected = row >= 0 and self.table.item(row, 0) is not None
         is_reversed = (
             selected
-            and self.table.item(row, 6).text() == "Estornada"
+            and self.table.item(row, 8).text() == "Estornada"
         )
         self.reverse_button.setEnabled(selected and not is_reversed)
 
@@ -149,7 +154,7 @@ class ProductionsPage(QWidget):
             "Estornar produção",
             (
                 f"Deseja estornar a produção #{production_id} de "
-                f"{quantity} unidade(s) de '{product_name}'?\\n\\n"
+                f"{quantity} unidade(s) de '{product_name}'?\n\n"
                 "Os materiais consumidos voltarão ao estoque e os "
                 "produtos acabados desta produção serão retirados do estoque. "
                 "O histórico será preservado como estornado."

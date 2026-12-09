@@ -26,6 +26,7 @@ from app.services.production_service import (
     register_production,
 )
 from app.services.recipe_cost_calculator import calculate_recipe_cost
+from app.services.cost_settings_service import calculate_production_cost_components
 
 
 class ProductionForm(QDialog):
@@ -35,6 +36,7 @@ class ProductionForm(QDialog):
         self.resize(900, 760)
         self.setMinimumSize(760, 650)
         self._create_interface()
+        self.products_by_id = {}
         self._load_products()
 
     def _create_interface(self):
@@ -111,6 +113,7 @@ class ProductionForm(QDialog):
         self.cost_label = QLabel("Custo estimado do lote: R$ 0,00")
         self.cost_label.setObjectName("page_title")
         self.cost_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.cost_label.setWordWrap(True)
         layout.addWidget(self.cost_label)
 
         self.notes_input = QTextEdit()
@@ -143,7 +146,9 @@ class ProductionForm(QDialog):
     def _load_products(self):
         self.product_combo.blockSignals(True)
         self.product_combo.clear()
-        for product in list_products():
+        products = list_products()
+        self.products_by_id = {product["id"]: product for product in products}
+        for product in products:
             label = f'{product["code"]} • {product["name"]}' if product["code"] else product["name"]
             self.product_combo.addItem(label, product["id"])
         self.product_combo.blockSignals(False)
@@ -224,10 +229,17 @@ class ProductionForm(QDialog):
 
         try:
             cost = calculate_recipe_cost(recipe_id, version_number)
-            total_cost = cost["total_cost_cents"] * quantity
+            material_cost = cost["total_cost_cents"] * quantity
         except ValueError:
-            total_cost = 0
-            cost_by_material = {}
+            material_cost = 0
+
+        product = self.products_by_id.get(self._selected_product_id(), {})
+        cost_components = calculate_production_cost_components(
+            product, material_cost, quantity
+        )
+        labor_cost = cost_components["labor_cost_cents"]
+        variable_cost = cost_components["variable_cost_cents"]
+        total_cost = material_cost + labor_cost + variable_cost
 
         self.materials_table.setRowCount(len(stock["items"]))
         for row, item in enumerate(stock["items"]):
@@ -254,7 +266,12 @@ class ProductionForm(QDialog):
             else "Estoque insuficiente. Reponha os materiais antes de registrar."
         )
         self.cost_label.setText(
-            f"Custo estimado do lote: {self._format_currency(total_cost)}"
+            f"Custo estimado do lote: {self._format_currency(total_cost)}\n"
+            f"Materiais: {self._format_currency(material_cost)}  |  "
+            f"Mão de obra: {self._format_currency(labor_cost)}  |  "
+            f"Energia: {self._format_currency(cost_components['energy_cost_cents'])}  |  "
+            f"Máquina/manutenção: {self._format_currency(cost_components['depreciation_cost_cents'] + cost_components['maintenance_cost_cents'])}  |  "
+            f"Perdas/outros: {self._format_currency(cost_components['waste_cost_cents'] + cost_components['other_variable_cost_cents'])}"
         )
         self.register_button.setEnabled(stock["sufficient"])
 

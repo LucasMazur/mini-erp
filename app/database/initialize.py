@@ -824,6 +824,256 @@ def initialize_database() -> None:
             )
             """,
         ],
+        21: [
+            """
+            CREATE TABLE clients (
+                id INTEGER PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                document TEXT,
+                phone TEXT,
+                email TEXT,
+                address TEXT,
+                notes TEXT,
+                active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            "CREATE INDEX idx_clients_name ON clients(name)",
+            "CREATE INDEX idx_clients_document ON clients(document)",
+            "ALTER TABLE projects ADD COLUMN client_id INTEGER REFERENCES clients(id) ON DELETE RESTRICT",
+            """
+            CREATE TABLE project_attachments (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN ('prototype', 'reference', 'deliverable', 'other')),
+                original_name TEXT NOT NULL,
+                stored_path TEXT NOT NULL,
+                description TEXT,
+                version_label TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_attachments_project ON project_attachments(project_id, category, id)",
+            """
+            CREATE TABLE project_cost_items (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN ('material', 'labor', 'printing', 'equipment', 'energy', 'finishing', 'prototype', 'outsourced', 'other')),
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_cents >= 0),
+                total_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (total_cost_cents >= 0),
+                notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+            """
+            CREATE TABLE project_quote_settings (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL UNIQUE,
+                quote_number TEXT,
+                quote_date TEXT,
+                valid_days INTEGER NOT NULL DEFAULT 30 CHECK (valid_days > 0),
+                delivery_term TEXT,
+                payment_terms TEXT,
+                warranty_terms TEXT,
+                exclusions TEXT,
+                approved_at TEXT,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+        ],
+        22: [
+            """
+            CREATE TABLE project_quote_lines (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_price_cents >= 0),
+                line_total_cents INTEGER NOT NULL DEFAULT 0 CHECK (line_total_cents >= 0),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_quote_lines_project ON project_quote_lines(project_id, id)",
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_name TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_document TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_contact TEXT
+            """,
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN company_address TEXT
+            """,
+        ],
+        23: [
+            """
+            ALTER TABLE project_quote_settings
+            ADD COLUMN target_margin_basis_points INTEGER NOT NULL DEFAULT 3500
+            CHECK (target_margin_basis_points >= 0 AND target_margin_basis_points < 10000)
+            """,
+        ],
+        24: [
+            """
+            ALTER TABLE project_quote_lines
+            ADD COLUMN is_auto INTEGER NOT NULL DEFAULT 0
+            CHECK (is_auto IN (0, 1))
+            """,
+        ],
+        25: [
+            """
+            ALTER TABLE products
+            ADD COLUMN labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_cost_per_unit_cents >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (variable_cost_per_unit_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN labor_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN variable_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (variable_cost_cents >= 0)
+            """,
+            "DROP INDEX IF EXISTS idx_project_cost_items_project",
+            "ALTER TABLE project_cost_items RENAME TO project_cost_items_old",
+            """
+            CREATE TABLE project_cost_items (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                category TEXT NOT NULL CHECK (category IN (
+                    'material', 'labor', 'printing', 'equipment', 'energy',
+                    'variable', 'finishing', 'prototype', 'outsourced', 'other'
+                )),
+                description TEXT NOT NULL,
+                quantity_milli INTEGER NOT NULL DEFAULT 1000 CHECK (quantity_milli > 0),
+                unit_label TEXT NOT NULL DEFAULT 'un',
+                unit_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_cents >= 0),
+                total_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (total_cost_cents >= 0),
+                notes TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
+            )
+            """,
+            """
+            INSERT INTO project_cost_items (
+                id, project_id, category, description, quantity_milli,
+                unit_label, unit_cost_cents, total_cost_cents, notes, created_at
+            )
+            SELECT id, project_id, category, description, quantity_milli,
+                   unit_label, unit_cost_cents, total_cost_cents, notes, created_at
+            FROM project_cost_items_old
+            """,
+            "DROP TABLE project_cost_items_old",
+            "CREATE INDEX idx_project_cost_items_project ON project_cost_items(project_id, category, id)",
+        ],
+        26: [
+            """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL
+            )
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (machine_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE products
+            ADD COLUMN other_variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (other_variable_cost_per_unit_cents >= 0)
+            """,
+        ],
+        27: [
+            """
+            ALTER TABLE productions
+            ADD COLUMN energy_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (energy_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN depreciation_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (depreciation_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN maintenance_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (maintenance_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN waste_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (waste_cost_cents >= 0)
+            """,
+            """
+            ALTER TABLE productions
+            ADD COLUMN other_variable_cost_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (other_variable_cost_cents >= 0)
+            """,
+        ],
+        28: [
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN filament_material_id INTEGER REFERENCES materials(id) ON DELETE RESTRICT
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN piece_weight_grams_milli INTEGER NOT NULL DEFAULT 0
+            CHECK (piece_weight_grams_milli >= 0)
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (labor_minutes_milli_per_unit >= 0)
+            """,
+            """
+            ALTER TABLE project_feasibility
+            ADD COLUMN machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0
+            CHECK (machine_minutes_milli_per_unit >= 0)
+            """,
+            """
+            CREATE TABLE project_material_components (
+                id INTEGER PRIMARY KEY,
+                project_id INTEGER NOT NULL,
+                material_id INTEGER NOT NULL,
+                quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+                unit_cost_override_cents INTEGER
+                    CHECK (unit_cost_override_cents IS NULL OR unit_cost_override_cents >= 0),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT,
+                FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE RESTRICT
+            )
+            """,
+            "CREATE INDEX idx_project_material_components_project ON project_material_components(project_id, id)",
+        ],
     }
 
     with get_connection() as connection:

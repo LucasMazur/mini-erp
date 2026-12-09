@@ -219,6 +219,49 @@ class ProductForm(QDialog):
         self.price_checkbox.toggled.connect(self.price_input.setEnabled)
         layout.addWidget(price_card)
 
+        costs_card, costs_layout = self._create_card(
+            "Custos de fabricação",
+            "Custos padrão por unidade. Serão considerados automaticamente "
+            "na estimativa e no custo registrado de cada produção.",
+        )
+        costs_form = QFormLayout()
+        self.labor_minutes_input = QDoubleSpinBox()
+        self.labor_minutes_input.setDecimals(2)
+        self.labor_minutes_input.setRange(0, 999999.99)
+        self.labor_minutes_input.setSuffix(" min")
+        self.labor_minutes_input.setGroupSeparatorShown(True)
+        self.labor_minutes_input.setMinimumHeight(36)
+        costs_form.addRow("Mão de obra por unidade", self.labor_minutes_input)
+
+        self.machine_minutes_input = QDoubleSpinBox()
+        self.machine_minutes_input.setDecimals(2)
+        self.machine_minutes_input.setRange(0, 999999.99)
+        self.machine_minutes_input.setSuffix(" min")
+        self.machine_minutes_input.setGroupSeparatorShown(True)
+        self.machine_minutes_input.setMinimumHeight(36)
+        costs_form.addRow("Tempo de máquina por unidade", self.machine_minutes_input)
+
+        self.other_variable_cost_input = QDoubleSpinBox()
+        self.other_variable_cost_input.setDecimals(2)
+        self.other_variable_cost_input.setRange(0, 99999999.99)
+        self.other_variable_cost_input.setPrefix("R$ ")
+        self.other_variable_cost_input.setGroupSeparatorShown(True)
+        self.other_variable_cost_input.setMinimumHeight(36)
+        costs_form.addRow("Outros custos não controlados em estoque", self.other_variable_cost_input)
+
+        costs_hint = QLabel(
+            "A mão de obra e os custos de máquina serão calculados com as "
+            "tarifas globais em ⚙ Custos. Outros materiais (tinta, primer, "
+            "verniz, lixa, ferragens, ecobag base e embalagem) devem entrar "
+            "na receita para baixar o estoque. Evite lançar o mesmo custo aqui "
+            "e também como material."
+        )
+        costs_hint.setObjectName("form_section_hint")
+        costs_hint.setWordWrap(True)
+        costs_layout.addLayout(costs_form)
+        costs_layout.addWidget(costs_hint)
+        layout.addWidget(costs_card)
+
         notes_card, notes_layout = self._create_card(
             "Observações", "Detalhes internos opcionais sobre o produto."
         )
@@ -306,6 +349,15 @@ class ProductForm(QDialog):
             self.price_input.setValue(price / 100)
 
         self.notes_input.setPlainText(self.product["notes"] or "")
+        self.labor_minutes_input.setValue(
+            (self.product.get("labor_minutes_milli_per_unit") or 0) / 1000
+        )
+        self.machine_minutes_input.setValue(
+            (self.product.get("machine_minutes_milli_per_unit") or 0) / 1000
+        )
+        self.other_variable_cost_input.setValue(
+            (self.product.get("other_variable_cost_per_unit_cents") or 0) / 100
+        )
         self._show_product_image(self.product.get("image_path"))
 
     def _show_product_image(self, image_path=None):
@@ -407,6 +459,22 @@ class ProductForm(QDialog):
                 "stock_unit_id": self.unit_combo.currentData(),
                 "sale_price_cents": price_cents,
                 "notes": self.notes_input.toPlainText(),
+                # Legacy values remain intact for existing product records.
+                "labor_cost_per_unit_cents": (
+                    self.product.get("labor_cost_per_unit_cents", 0) if self.product else 0
+                ),
+                "variable_cost_per_unit_cents": (
+                    self.product.get("variable_cost_per_unit_cents", 0) if self.product else 0
+                ),
+                "labor_minutes_milli_per_unit": round(
+                    self.labor_minutes_input.value() * 1000
+                ),
+                "machine_minutes_milli_per_unit": round(
+                    self.machine_minutes_input.value() * 1000
+                ),
+                "other_variable_cost_per_unit_cents": round(
+                    self.other_variable_cost_input.value() * 100
+                ),
             }
 
             if self.product:

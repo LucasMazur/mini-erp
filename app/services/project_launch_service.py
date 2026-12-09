@@ -18,7 +18,7 @@ def _project_snapshot_data(project_id):
     project = None
     with get_connection() as connection:
         row = connection.execute(
-            """SELECT id, name, objective, scope, constraints, deliverables, client_id
+            """SELECT id, code, name, objective, scope, constraints, deliverables, client_id
                FROM projects WHERE id=?""", (project_id,)
         ).fetchone()
         if row:
@@ -148,27 +148,6 @@ def _unit_cost_for_material(connection, material_id):
         balances["value_cents"] * 1000, balances["quantity_milli"]
     )
     return dict(row), unit_cost_cents
-
-
-def _suggested_sale_price(unit_cost_cents):
-    settings = get_cost_settings()
-    fees = (
-        settings["payment_fee_basis_points"]
-        + settings["marketplace_fee_basis_points"]
-        + settings["sales_tax_basis_points"]
-    )
-    available = 10000 - 3500 - fees
-    if available <= 0:
-        raise ValueError(
-            "A soma da margem alvo de 35% e das taxas comerciais "
-            "configuradas precisa ser menor que 100%."
-        )
-    return (int(unit_cost_cents) * 10000 + available // 2) // available
-
-
-def _decimal_quantity(quantity_milli):
-    whole, fraction = divmod(int(quantity_milli), 1000)
-    return f"{whole}.{fraction:03d}".rstrip("0").rstrip(".")
 
 
 def launch_approved_project(project_id):

@@ -180,6 +180,7 @@ def launch_approved_project(project_id):
         raise ValueError("Aprove o projeto antes de lançar o produto e a receita.")
     if status["product_id"] or status["recipe_id"]:
         raise ValueError("Este projeto já possui produto e receita lançados.")
+
     with get_connection() as connection:
         saved_snapshot = connection.execute(
             "SELECT approval_snapshot FROM projects WHERE id=?", (project_id,)
@@ -189,6 +190,7 @@ def launch_approved_project(project_id):
             "A composição ou os custos globais mudaram após a aprovação. "
             "Aprove o projeto novamente antes de lançar."
         )
+    approved_data = json.loads(saved_snapshot)
 
     filament_id = feasibility.get("filament_material_id")
     weight_milli = int(feasibility.get("piece_weight_grams_milli") or 0)
@@ -198,13 +200,19 @@ def launch_approved_project(project_id):
     if quantity_milli <= 0:
         raise ValueError("Informe a quantidade prevista do projeto.")
 
-    recipe_materials = {}
-    recipe_materials[int(filament_id)] = weight_milli
+    recipe_materials = {int(filament_id): weight_milli}
     for item in components:
         material_id = int(item["material_id"])
         recipe_materials[material_id] = (
             recipe_materials.get(material_id, 0) + int(item["quantity_milli"])
         )
+
+    quote_preview = get_project_quote_preview(project_id)
+    if quote_preview.get("pricing_warning"):
+        raise ValueError(quote_preview["pricing_warning"])
+    sale_price_cents = int(quote_preview["suggested_unit_price_cents"] or 0)
+    if sale_price_cents <= 0:
+        raise ValueError("O preço sugerido não é válido. Confira os custos da viabilidade.")
 
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -217,26 +225,32 @@ def launch_approved_project(project_id):
             raise ValueError("O projeto não está aprovado.")
         if project_row["product_id"] or project_row["recipe_id"]:
             raise ValueError("Este projeto já foi lançado.")
+        if project_row["approval_snapshot"] != current_snapshot:
+            raise ValueError(
+                "A aprovação mudou durante o lançamento. Aprove novamente."
+            )
 
         material_rows = {}
         for material_id in recipe_materials:
-            material, unit_cost = _unit_cost_for_material(connection, material_id)
-            material_rows[material_id] = (material, unit_cost)
+            material, _unit_cost = _unit_cost_for_material(connection, material_id)
+            current_balances = _get_balances(connection, "material_id", material_id)
+            approved_stock = approved_data.get("stock_valuation", {}).get(str(material_id))
+            current_stock = [
+                int(current_balances["quantity_milli"]),
+                int(current_balances["value_cents"]),
+            ]
+            if approved_stock != current_stock:
+                raise ValueError(
+                    "O estoque ou custo médio mudou após a aprovação. "
+                    "Aprove o projeto novamente."
+                )
+            material_rows[material_id] = material
 
-        filament = material_rows[int(filament_id)][0]
+        filament = material_rows[int(filament_id)]
         if filament["unit_symbol"].lower() not in ("g", "gr", "gram", "grama", "gramas"):
             raise ValueError(
                 "A matéria-prima principal precisa ter unidade de estoque em gramas (g)."
             )
-
-        # The price is calculated from the saved project cost and the global
-        # rates; the project does not accept a manually entered unit price.
-        quote_preview = get_project_quote_preview(project_id)
-    if quote_preview.get("pricing_warning"):
-        raise ValueError(quote_preview["pricing_warning"])
-    sale_price_cents = int(quote_preview["suggested_unit_price_cents"] or 0)
-    if sale_price_cents <= 0:
-        raise ValueError("O preço sugerido não é válido. Confira os custos da viabilidade.")
 
         unit = connection.execute(
             "SELECT id FROM units WHERE symbol='un' AND active=1"
@@ -262,7 +276,7 @@ def launch_approved_project(project_id):
                 project_row["name"].strip(),
                 unit["id"],
                 sale_price_cents,
-                f"Produto lançado automaticamente do projeto PRJ-{project_id:06d}.",
+                f"Produto lançado automaticamente do projeto {project.get('code') or project_id}.",
                 int(feasibility.get("labor_minutes_milli_per_unit") or 0),
                 int(feasibility.get("machine_minutes_milli_per_unit") or 0),
             ),
@@ -273,7 +287,7 @@ def launch_approved_project(project_id):
         recipe_cursor = connection.execute(
             """INSERT INTO product_recipes (product_id, name, is_default, notes)
                VALUES (?, ?, 1, ?)""",
-            (product_id, recipe_name, f"Gerada automaticamente pelo projeto {project_id}."),
+            (product_id, recipe_name, f"Gerada automaticamente pelo projeto {project.get('code') or project_id}."),
         )
         recipe_id = recipe_cursor.lastrowid
         version_cursor = connection.execute(
@@ -283,7 +297,7 @@ def launch_approved_project(project_id):
         version_id = version_cursor.lastrowid
 
         for material_id, material_quantity_milli in sorted(recipe_materials.items()):
-            material = material_rows[material_id][0]
+            material = material_rows[material_id]
             recipe_quantity_milli = int(material_quantity_milli) * 1000
             connection.execute(
                 """INSERT INTO recipe_items (

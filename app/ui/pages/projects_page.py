@@ -89,6 +89,39 @@ class ProjectComponentForm(QDialog):
         value = cents / 100
         return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
+    def _refresh_primary_material_info(self, *_):
+        material_id = self.filament_material.currentData()
+        material = next(
+            (item for item in list_materials() if item["id"] == material_id),
+            None,
+        )
+        if not material:
+            self.primary_material_info.setText("Custo médio: selecione uma matéria-prima")
+            return
+        valuation = get_stock_valuation("material", int(material_id))
+        unit_cost_cents = round(
+            float(valuation["average_cost_cents_per_milli"]) * 1000
+        )
+        symbol = material.get("unit_symbol") or "un"
+        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
+            self.primary_material_info.setText(
+                "Sem custo médio válido no estoque. Registre uma compra desse material."
+            )
+        else:
+            self.primary_material_info.setText(
+                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol}"
+            )
+
+    def _refresh_global_costs_info(self):
+        settings = get_cost_settings()
+        labor = self._format_brl(settings["labor_rate_per_hour_cents"])
+        energy = self._format_brl(settings["electricity_rate_per_kwh_cents"])
+        self.global_costs_info.setText(
+            f"Mão de obra: {labor}/h • Energia: {energy}/kWh • "
+            f"Potência: {settings['machine_power_watts']} W. "
+            "Depreciação, manutenção e perdas também vêm de ⚙ Custos."
+        )
+
     def _update_material_info(self, *_):
         material_id = self.material.currentData()
         material = self.materials.get(material_id)
@@ -520,21 +553,18 @@ class ProjectForm(QDialog):
         if available_bps <= 0:
             warnings.append("⚠ Margem e taxas globais somam 100% ou mais; ajuste os percentuais.")
         if self.filament_material.currentData() and self.piece_weight.value() > 0 and manufacturing["filament_cost_cents"] == 0:
-            warnings.append("⚠ O filamento está sem custo médio no estoque.")
-        if any(
-            detail["cost_cents"] == 0 and not self.components[index].get("unit_cost_override_cents")
-            for index, detail in enumerate(manufacturing["components"])
-        ):
-            warnings.append("⚠ Há componente sem custo médio; informe custo manual ou registre a compra.")
+            warnings.append("⚠ Matéria-prima sem custo médio. Registre uma compra.")
+        if any(detail["cost_cents"] <= 0 for detail in manufacturing["components"]):
+            warnings.append("⚠ Há componente sem custo médio válido. Registre uma compra.")
         warning_text = "\n" + "\n".join(warnings) if warnings else ""
         self.feasibility_summary.setText(
-            f"Material e componentes por peça: {material}\n"
-            f"Mão de obra direta: {labor} • Energia: {energy}\n"
+            f"Matéria-prima e componentes por peça: {material}\n"
+            f"Mão de obra: {labor} • Energia: {energy}\n"
             f"Depreciação/manutenção: {machine} • Perdas: {waste}\n"
-            f"Desenvolvimento e custos únicos do projeto: {fixed}\n"
-            f"Custo completo por peça: {unit_cost}\n"
-            f"Preço sugerido (margem 35% + taxas globais): {self._format_brl(suggested)}\n"
-            f"Preço considerado: {price}{warning_text}"
+            f"Desenvolvimento rateado no lote: {fixed}\n"
+            f"Custo completo calculado por peça: {unit_cost}\n"
+            f"Preço sugerido pelo sistema (margem 35% + taxas): "
+            f"{self._format_brl(suggested)}{warning_text}"
         )
 
     def _load(self, p):

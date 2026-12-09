@@ -11,7 +11,7 @@ from app.services.project_feasibility_service import (
     calculate_feasibility,
     get_project_feasibility,
 )
-from app.services.stock_service import _get_balances
+from app.services.stock_service import _get_balances, get_stock_valuation
 
 
 APPROVAL_PENDING = "pending"
@@ -36,6 +36,17 @@ def _project_snapshot_data(project_id):
 
     components = list_project_components(project_id)
     settings = get_cost_settings()
+    material_ids = {
+        int(item["material_id"]) for item in components
+    }
+    if feasibility.get("filament_material_id"):
+        material_ids.add(int(feasibility["filament_material_id"]))
+    stock_snapshot = {}
+    for material_id in sorted(material_ids):
+        valuation = get_stock_valuation("material", material_id)
+        stock_snapshot[str(material_id)] = [
+            int(valuation["quantity_milli"]), int(valuation["value_cents"])
+        ]
     snapshot = {
         "name": project["name"],
         "filament_material_id": feasibility.get("filament_material_id"),
@@ -48,6 +59,7 @@ def _project_snapshot_data(project_id):
         "labor_minutes_milli_per_unit": int(feasibility.get("labor_minutes_milli_per_unit") or 0),
         "machine_minutes_milli_per_unit": int(feasibility.get("machine_minutes_milli_per_unit") or 0),
         "planned_quantity_milli": int(feasibility.get("planned_quantity_milli") or 0),
+        "stock_valuation": stock_snapshot,
         "cost_settings": settings,
     }
     return project, feasibility, components, json.dumps(

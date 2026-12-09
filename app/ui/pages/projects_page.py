@@ -446,17 +446,36 @@ class ProjectForm(QDialog):
             (result["fully_loaded_unit_cost_cents"] * 10000 + (10000-margin)//2)
             // (10000-margin)
         )
+        settings = get_cost_settings()
+        fee_bps = (
+            settings["payment_fee_basis_points"]
+            + settings["marketplace_fee_basis_points"]
+            + settings["sales_tax_basis_points"]
+        )
+        available_bps = max(1, 10000 - margin - fee_bps)
+        suggested = (
+            result["fully_loaded_unit_cost_cents"] * 10000 + available_bps // 2
+        ) // available_bps
         price = self._format_brl(
             int(values["expected_sale_price_cents"] or suggested)
         )
+        warnings = []
+        if self.filament_material.currentData() and self.piece_weight.value() > 0 and manufacturing["filament_cost_cents"] == 0:
+            warnings.append("⚠ O filamento está sem custo médio no estoque.")
+        if any(
+            detail["cost_cents"] == 0 and not self.components[index].get("unit_cost_override_cents")
+            for index, detail in enumerate(manufacturing["components"])
+        ):
+            warnings.append("⚠ Há componente sem custo médio; informe custo manual ou registre a compra.")
+        warning_text = "\n" + "\n".join(warnings) if warnings else ""
         self.feasibility_summary.setText(
             f"Material e componentes por peça: {material}\n"
             f"Mão de obra direta: {labor} • Energia: {energy}\n"
             f"Depreciação/manutenção: {machine} • Perdas: {waste}\n"
             f"Desenvolvimento e custos únicos do projeto: {fixed}\n"
             f"Custo completo por peça: {unit_cost}\n"
-            f"Preço sugerido (margem alvo 35%): {self._format_brl(suggested)}\n"
-            f"Preço considerado: {price}"
+            f"Preço sugerido (margem 35% + taxas globais): {self._format_brl(suggested)}\n"
+            f"Preço considerado: {price}{warning_text}"
         )
 
     def _load(self, p):

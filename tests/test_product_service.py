@@ -50,6 +50,9 @@ def test_db(tmp_path, monkeypatch):
                 image_path TEXT,
                 labor_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
+                labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
+                machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
+                other_variable_cost_per_unit_cents INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES categories(id),
                 FOREIGN KEY (stock_unit_id) REFERENCES units(id)

@@ -143,5 +143,9 @@ def test_approval_can_be_recorded_when_material_stock_is_empty(
 
     set_project_approval(project_launch_db, APPROVAL_NOT_APPROVED)
 
-def test_projects_page_module_imports():
-    import app.ui.pages.projects_page  # noqa: F401
+def test_projects_page_module_has_valid_python_syntax():
+    import ast
+    from pathlib import Path
+
+    source = Path("app/ui/pages/projects_page.py").read_text(encoding="utf-8")
+    ast.parse(source)

@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from app.services import project_feasibility_service as service
+from app.services import project_composition_service as composition_service
 
 
 @pytest.fixture
@@ -18,6 +19,15 @@ def feasibility_db(tmp_path, monkeypatch):
         db.executescript("""
             CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
             INSERT INTO projects (id, name) VALUES (1, 'Projeto teste');
+            CREATE TABLE units (id INTEGER PRIMARY KEY, name TEXT, symbol TEXT);
+            CREATE TABLE materials (
+                id INTEGER PRIMARY KEY, name TEXT, code TEXT,
+                active INTEGER DEFAULT 1, stock_unit_id INTEGER
+            );
+            CREATE TABLE project_material_components (
+                id INTEGER PRIMARY KEY, project_id INTEGER, material_id INTEGER,
+                quantity_milli INTEGER, unit_cost_override_cents INTEGER
+            );
             CREATE TABLE project_feasibility (
                 id INTEGER PRIMARY KEY,
                 project_id INTEGER NOT NULL UNIQUE,
@@ -36,10 +46,15 @@ def feasibility_db(tmp_path, monkeypatch):
                 estimated_unit_profit_cents INTEGER NOT NULL DEFAULT 0,
                 gross_margin_basis_points INTEGER,
                 notes TEXT,
+                filament_material_id INTEGER,
+                piece_weight_grams_milli INTEGER NOT NULL DEFAULT 0,
+                labor_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
+                machine_minutes_milli_per_unit INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
         """)
     monkeypatch.setattr(service, "get_connection", connection)
+    monkeypatch.setattr(composition_service, "get_connection", connection)
     return connection
 
 

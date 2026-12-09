@@ -59,7 +59,9 @@ def save_cost_settings(values):
         connection.commit()
 
 
-def calculate_production_cost_components(product, material_cost_cents, quantity):
+def calculate_production_cost_components(
+    product, material_cost_cents, quantity, force_usage_model=False
+):
     """Calculate batch labor and variable costs from global rates and product usage."""
     labor_minutes = int(product.get("labor_minutes_milli_per_unit") or 0)
     machine_minutes = int(product.get("machine_minutes_milli_per_unit") or 0)
@@ -67,7 +69,9 @@ def calculate_production_cost_components(product, material_cost_cents, quantity)
 
     # Compatibility: products created before the usage-based model keep their
     # saved per-unit costs until a new time/usage value is configured.
-    if not (labor_minutes or machine_minutes or other_cost_per_unit):
+    if not force_usage_model and not (
+        labor_minutes or machine_minutes or other_cost_per_unit
+    ):
         labor = int(product.get("labor_cost_per_unit_cents") or 0) * quantity
         variable = int(product.get("variable_cost_per_unit_cents") or 0) * quantity
         return {

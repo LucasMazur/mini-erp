@@ -16,6 +16,10 @@ from app.services.project_service import get_project
 from app.services.project_feasibility_service import get_project_feasibility
 from app.services.project_cost_service import list_project_cost_items
 from app.services.project_attachment_service import list_project_attachments
+from app.services.project_composition_service import (
+    calculate_project_manufacturing_cost, calculate_project_composition_costs,
+    list_project_components,
+)
 
 
 def _money(cents: int) -> str:
@@ -170,6 +174,8 @@ def get_project_quote_preview(project_id: int) -> dict:
     if not project:
         raise ValueError("Projeto não encontrado.")
     feasibility = get_project_feasibility(project_id)
+    if feasibility:
+        feasibility["project_id"] = project_id
     settings = _quote_settings(project_id)
     cost_items = list_project_cost_items(project_id)
     itemized_cost = sum(item["total_cost_cents"] for item in cost_items)
@@ -177,12 +183,36 @@ def get_project_quote_preview(project_id: int) -> dict:
     contingency_cost = (itemized_cost * contingency_bps + 5000) // 10000
     itemized_total = itemized_cost + contingency_cost
     planned_quantity = int((feasibility or {}).get("planned_quantity_milli") or 1000)
-    if itemized_cost > 0:
-        cost_basis = itemized_total
+    components = list_project_components(project_id)
+    composition = calculate_project_composition_costs(
+        (feasibility or {}).get("filament_material_id"),
+        (feasibility or {}).get("piece_weight_grams_milli", 0),
+        components,
+    )
+    has_new_cost_model = bool(
+        (feasibility or {}).get("filament_material_id")
+        or (feasibility or {}).get("piece_weight_grams_milli")
+        or components
+        or (feasibility or {}).get("labor_minutes_milli_per_unit")
+        or (feasibility or {}).get("machine_minutes_milli_per_unit")
+    )
+    if has_new_cost_model and feasibility:
+        manufacturing = calculate_project_manufacturing_cost(
+            feasibility, components=components
+        )
+        unit_manufacturing_cost = manufacturing["total_unit_cost_cents"]
     else:
-        fixed_project_cost = int((feasibility or {}).get("estimated_project_cost_cents") or 0)
-        unit_manufacturing_cost = int((feasibility or {}).get("manufacturing_unit_cost_cents") or 0)
-        cost_basis = fixed_project_cost + (unit_manufacturing_cost * planned_quantity + 500) // 1000
+        manufacturing = None
+        unit_manufacturing_cost = int(
+            (feasibility or {}).get("manufacturing_unit_cost_cents") or 0
+        )
+    fixed_project_cost = int(
+        (feasibility or {}).get("estimated_project_cost_cents") or 0
+    )
+    cost_basis = (
+        fixed_project_cost + itemized_total
+        + (unit_manufacturing_cost * planned_quantity + 500) // 1000
+    )
     unit_cost_basis = (cost_basis * 1000 + planned_quantity // 2) // planned_quantity
     target_margin_bps = max(0, min(9999, int(
         settings.get("target_margin_basis_points")
@@ -221,6 +251,9 @@ def get_project_quote_preview(project_id: int) -> dict:
         "itemized_contingency_cents": contingency_cost,
         "itemized_total_cost_cents": cost_basis,
         "itemized_unit_cost_cents": itemized_unit_cost,
+        "composition": composition,
+        "manufacturing_costs": manufacturing,
+        "unit_manufacturing_cost_cents": unit_manufacturing_cost,
         "suggested_unit_price_cents": suggested_price,
         "selected_unit_price_cents": selected_unit_price,
         "target_margin_basis_points": target_margin_bps,
@@ -314,6 +347,24 @@ def generate_project_quote_pdf(project_id: int, output_path: str) -> Path:
         if value:
             story.append(Paragraph(f"<b>{label}:</b> {escape(_date_br(str(value)) if key == 'target_date' else str(value))}", styles["SmallText"]))
     story.append(Spacer(1, 3 * mm))
+
+    composition = data.get("composition") or {}
+    spec_lines = []
+    if composition.get("filament_name"):
+        spec_lines.append(
+            f"Material principal: {composition['filament_name']} • "
+            f"peso estimado: {composition.get('piece_weight_grams_milli', 0) / 1000:g} g"
+        )
+    for component in composition.get("components", []):
+        spec_lines.append(
+            f"{component['name']} — {component['quantity_milli'] / 1000:g} "
+            f"{component.get('unit_symbol') or 'un'} por peça"
+        )
+    if spec_lines:
+        story.append(Paragraph("Especificação da peça", styles["SectionHeading"]))
+        for line in spec_lines:
+            story.append(Paragraph(escape(line), styles["SmallText"]))
+        story.append(Spacer(1, 2 * mm))
 
     story.append(Paragraph("Itens do orçamento", styles["SectionHeading"]))
     rows = [[

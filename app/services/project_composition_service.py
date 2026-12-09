@@ -3,9 +3,7 @@ from fractions import Fraction
 from app.database.connection import get_connection
 from app.services.material_service import get_material
 from app.services.stock_service import get_stock_valuation
-from app.services.cost_settings_service import (
-    calculate_production_cost_components, get_cost_settings,
-)
+from app.services.cost_settings_service import calculate_production_cost_components
 
 
 def _round_fraction(value):

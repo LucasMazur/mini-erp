@@ -334,18 +334,22 @@ class ProjectForm(QDialog):
                 round(self.piece_weight.value() * 1000),
                 self._component_values(),
             )
-            costs = {item["material_id"]: item["cost_cents"] for item in composition["components"]}
+            component_costs = composition["components"]
         except (ValueError, KeyError):
-            costs = {}
+            component_costs = []
         materials = {item["id"]: item for item in list_materials(include_inactive=True)}
         for row, component in enumerate(self.components):
             material = materials.get(component["material_id"], {})
             quantity = component["quantity_milli"] / 1000
+            cost_cents = (
+                component_costs[row]["cost_cents"]
+                if row < len(component_costs) else 0
+            )
             values = [
                 material.get("name", "Material"),
                 f"{quantity:g}",
                 material.get("unit_symbol") or "un",
-                self._format_brl(costs.get(component["material_id"], 0)),
+                self._format_brl(cost_cents),
             ]
             for col, value in enumerate(values):
                 self.components_table.setItem(row, col, QTableWidgetItem(str(value)))

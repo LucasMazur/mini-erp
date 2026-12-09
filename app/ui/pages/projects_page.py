@@ -15,6 +15,12 @@ from app.ui.pages.project_workspace_dialog import ProjectWorkspaceDialog
 from app.services.project_feasibility_service import (
     calculate_feasibility, get_project_feasibility, save_project_feasibility,
 )
+from app.services.project_composition_service import (
+    list_project_components, save_project_components,
+    calculate_project_manufacturing_cost,
+)
+from app.services.material_service import list_materials
+from app.services.cost_settings_service import get_cost_settings
 
 STATUS_LABELS = {
     "entrada": "Entrada", "briefing": "Briefing", "viabilidade": "Viabilidade",
@@ -22,6 +28,48 @@ STATUS_LABELS = {
     "testes": "Testes", "entrega": "Entrega", "concluido": "Concluído",
     "cancelado": "Cancelado",
 }
+
+
+class ProjectComponentForm(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Componente da peça")
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        self.material = QComboBox()
+        self.material.addItem("Selecione um material", None)
+        for item in list_materials(include_inactive=True):
+            status = "" if item.get("active") else " [INATIVO]"
+            self.material.addItem(
+                f"{item['code']} • {item['name']}{status}", item["id"]
+            )
+        self.quantity = QDoubleSpinBox()
+        self.quantity.setRange(0.001, 999999)
+        self.quantity.setDecimals(3)
+        self.quantity.setValue(1)
+        self.manual_cost_enabled = QCheckBox("Informar custo manual (se não houver custo médio no estoque)")
+        self.manual_cost = QDoubleSpinBox()
+        self.manual_cost.setRange(0, 99999999.99)
+        self.manual_cost.setDecimals(2)
+        self.manual_cost.setPrefix("R$ ")
+        self.manual_cost.setGroupSeparatorShown(True)
+        self.manual_cost.setEnabled(False)
+        self.manual_cost_enabled.toggled.connect(self.manual_cost.setEnabled)
+        form.addRow("Material / componente", self.material)
+        form.addRow("Quantidade por peça", self.quantity)
+        form.addRow("Custo por unidade do material", self.manual_cost_enabled)
+        form.addRow("Custo unitário manual", self.manual_cost)
+        layout.addLayout(form)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = QPushButton("Cancelar")
+        cancel.clicked.connect(self.reject)
+        save = QPushButton("Adicionar componente")
+        save.setObjectName("primary_button")
+        save.clicked.connect(self.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        layout.addLayout(buttons)
 
 
 class ProjectForm(QDialog):
@@ -118,53 +166,103 @@ class ProjectForm(QDialog):
         tabs.addTab(brief, "Briefing")
 
         feasibility = QWidget()
-        feasibility_form = QFormLayout(feasibility)
+        feasibility_layout = QVBoxLayout(feasibility)
+        feasibility_form = QFormLayout()
+        self.filament_material = QComboBox()
+        self.filament_material.addItem("Selecione o material principal", None)
+        for material in list_materials():
+            self.filament_material.addItem(
+                f"{material['code']} • {material['name']} ({material['unit_symbol']})",
+                material["id"],
+            )
+        self.piece_weight = QDoubleSpinBox()
+        self.piece_weight.setRange(0, 999999)
+        self.piece_weight.setDecimals(3)
+        self.piece_weight.setSuffix(" g")
+        self.piece_weight.setToolTip("Peso estimado de filamento utilizado em uma peça.")
+        feasibility_form.addRow("Matéria-prima principal", self.filament_material)
+        feasibility_form.addRow("Peso da peça", self.piece_weight)
+
+        self.components_table = QTableWidget(0, 4)
+        self.components_table.setHorizontalHeaderLabels(
+            ["Componente / ferragem", "Qtd. por peça", "Unidade", "Custo estimado"]
+        )
+        self.components_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.components_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.components_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.components_table.verticalHeader().setVisible(False)
+        self.components_table.setMaximumHeight(145)
+        component_actions = QHBoxLayout()
+        add_component = QPushButton("+ Adicionar componente")
+        add_component.clicked.connect(self._add_component)
+        remove_component = QPushButton("Excluir componente")
+        remove_component.clicked.connect(self._remove_component)
+        component_actions.addWidget(add_component)
+        component_actions.addWidget(remove_component)
+        component_actions.addStretch()
+        feasibility_layout.addLayout(feasibility_form)
+        feasibility_layout.addWidget(QLabel("Estrutura da peça (argolas, ganchos, correntes, tags etc.)"))
+        feasibility_layout.addWidget(self.components_table)
+        feasibility_layout.addLayout(component_actions)
+
+        self.labor_minutes = QDoubleSpinBox()
+        self.labor_minutes.setRange(0, 999999)
+        self.labor_minutes.setDecimals(2)
+        self.labor_minutes.setSuffix(" min/peça")
+        feasibility_form.addRow("Mão de obra direta por peça", self.labor_minutes)
+        self.machine_minutes = QDoubleSpinBox()
+        self.machine_minutes.setRange(0, 999999)
+        self.machine_minutes.setDecimals(2)
+        self.machine_minutes.setSuffix(" min/peça")
+        feasibility_form.addRow("Tempo de máquina por peça", self.machine_minutes)
         self.estimate_hours = QDoubleSpinBox()
         self.estimate_hours.setRange(0, 999999)
         self.estimate_hours.setDecimals(2)
         self.estimate_hours.setSingleStep(0.5)
-        feasibility_form.addRow("Horas de desenvolvimento", self.estimate_hours)
+        feasibility_form.addRow("Modelagem / desenvolvimento (h)", self.estimate_hours)
         self.hourly_rate = self._money_spin()
-        feasibility_form.addRow("Valor da hora de trabalho", self.hourly_rate)
-        self.project_materials = self._money_spin()
-        feasibility_form.addRow("Materiais do projeto", self.project_materials)
-        self.prototype_cost = self._money_spin()
-        feasibility_form.addRow("Protótipos e testes iniciais", self.prototype_cost)
-        self.outsourced_cost = self._money_spin()
-        feasibility_form.addRow("Serviços terceirizados", self.outsourced_cost)
-        self.other_project_cost = self._money_spin()
-        feasibility_form.addRow("Outros custos do projeto", self.other_project_cost)
+        self.hourly_rate.setValue(get_cost_settings()["labor_rate_per_hour_cents"] / 100)
+        self.hourly_rate.setReadOnly(True)
+        self.hourly_rate.setToolTip("Valor configurado em ⚙ Custos no menu principal.")
+        feasibility_form.addRow("Valor global da mão de obra", self.hourly_rate)
         self.contingency = QDoubleSpinBox()
         self.contingency.setRange(0, 100)
         self.contingency.setDecimals(1)
         self.contingency.setSuffix(" %")
         self.contingency.setSingleStep(1)
         feasibility_form.addRow("Reserva de contingência", self.contingency)
-        self.manufacturing_unit_cost = self._money_spin()
-        feasibility_form.addRow("Custo de fabricação por unidade", self.manufacturing_unit_cost)
         self.planned_quantity = QDoubleSpinBox()
         self.planned_quantity.setRange(0.001, 999999)
         self.planned_quantity.setDecimals(3)
         self.planned_quantity.setValue(1)
-        feasibility_form.addRow("Quantidade prevista para rateio", self.planned_quantity)
+        feasibility_form.addRow("Quantidade do orçamento", self.planned_quantity)
         self.sale_price = self._money_spin()
-        feasibility_form.addRow("Preço de venda previsto por unidade", self.sale_price)
+        feasibility_form.addRow("Preço manual por unidade (opcional)", self.sale_price)
         self.feasibility_notes = QTextEdit()
-        self.feasibility_notes.setPlaceholderText("Premissas, riscos de custo e observações da viabilidade")
-        self.feasibility_notes.setMinimumHeight(65)
-        feasibility_form.addRow("Premissas / observações", self.feasibility_notes)
+        self.feasibility_notes.setPlaceholderText(
+            "Premissas, acabamento, pintura, riscos, observações..."
+        )
+        self.feasibility_notes.setMinimumHeight(55)
+        feasibility_form.addRow("Observações da viabilidade", self.feasibility_notes)
         self.feasibility_summary = QLabel()
         self.feasibility_summary.setObjectName("page_subtitle")
         self.feasibility_summary.setWordWrap(True)
-        feasibility_form.addRow("Resumo calculado", self.feasibility_summary)
+        feasibility_form.addRow("Formação do preço", self.feasibility_summary)
         tabs.addTab(feasibility, "Viabilidade")
+        self.components = []
+        self._legacy_feasibility_values = {
+            "project_materials_cents": 0,
+            "prototype_cost_cents": 0,
+            "outsourced_cost_cents": 0,
+            "other_project_cost_cents": 0,
+        }
         for spin in (
-            self.estimate_hours, self.hourly_rate, self.project_materials,
-            self.prototype_cost, self.outsourced_cost, self.other_project_cost,
-            self.contingency, self.manufacturing_unit_cost,
-            self.planned_quantity, self.sale_price,
+            self.estimate_hours, self.labor_minutes, self.machine_minutes,
+            self.piece_weight, self.contingency, self.planned_quantity,
+            self.sale_price,
         ):
             spin.valueChanged.connect(self._update_feasibility_summary)
+        self.filament_material.currentIndexChanged.connect(self._update_feasibility_summary)
         self._update_feasibility_summary()
 
         buttons = QHBoxLayout()

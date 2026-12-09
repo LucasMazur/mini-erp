@@ -292,6 +292,11 @@ def production_db(tmp_path, monkeypatch):
                 total_cost_cents INTEGER NOT NULL,
                 labor_cost_cents INTEGER NOT NULL DEFAULT 0,
                 variable_cost_cents INTEGER NOT NULL DEFAULT 0,
+                energy_cost_cents INTEGER NOT NULL DEFAULT 0,
+                depreciation_cost_cents INTEGER NOT NULL DEFAULT 0,
+                maintenance_cost_cents INTEGER NOT NULL DEFAULT 0,
+                waste_cost_cents INTEGER NOT NULL DEFAULT 0,
+                other_variable_cost_cents INTEGER NOT NULL DEFAULT 0,
                 occurred_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 notes TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP

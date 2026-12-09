@@ -122,11 +122,24 @@ def set_project_approval(project_id, status):
 def get_project_launch_status(project_id):
     with get_connection() as connection:
         row = connection.execute(
-            """SELECT approval_status, product_id, recipe_id
+            """SELECT approval_status, product_id, recipe_id, approval_snapshot
                FROM projects WHERE id=?""",
             (project_id,),
         ).fetchone()
     return dict(row) if row else None
+
+
+def is_project_approval_current(project_id):
+    status = get_project_launch_status(project_id)
+    if not status or status["approval_status"] != APPROVAL_APPROVED:
+        return False
+    if not status.get("approval_snapshot"):
+        return False
+    try:
+        _, _, _, current_snapshot = _project_snapshot_data(project_id)
+    except (ValueError, KeyError):
+        return False
+    return status["approval_snapshot"] == current_snapshot
 
 
 def _unit_cost_for_material(connection, material_id):

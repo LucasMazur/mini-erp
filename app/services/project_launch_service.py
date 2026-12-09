@@ -3,14 +3,9 @@ from fractions import Fraction
 
 from app.database.connection import get_connection
 from app.services.cost_settings_service import get_cost_settings
-from app.services.project_composition_service import (
-    calculate_project_manufacturing_cost,
-    list_project_components,
-)
-from app.services.project_feasibility_service import (
-    calculate_feasibility,
-    get_project_feasibility,
-)
+from app.services.project_composition_service import list_project_components
+from app.services.project_feasibility_service import get_project_feasibility
+from app.services.project_quote_service import get_project_quote_preview
 from app.services.stock_service import _get_balances, get_stock_valuation
 
 
@@ -48,7 +43,33 @@ def _project_snapshot_data(project_id):
         stock_snapshot[str(material_id)] = [
             int(valuation["quantity_milli"]), int(valuation["value_cents"])
         ]
+    with get_connection() as connection:
+        project_cost_items = [
+            list(row) for row in connection.execute(
+                """SELECT category, description, quantity_milli, unit_label,
+                          unit_cost_cents, total_cost_cents
+                   FROM project_cost_items WHERE project_id=? ORDER BY id""",
+                (project_id,),
+            ).fetchall()
+        ]
+        manual_quote_lines = [
+            list(row) for row in connection.execute(
+                """SELECT description, quantity_milli, unit_label, unit_price_cents,
+                          line_total_cents FROM project_quote_lines
+                   WHERE project_id=? AND is_auto=0 ORDER BY id""",
+                (project_id,),
+            ).fetchall()
+        ]
+        quote_settings = connection.execute(
+            "SELECT target_margin_basis_points FROM project_quote_settings WHERE project_id=?",
+            (project_id,),
+        ).fetchone()
     snapshot = {
+        "project_cost_items": project_cost_items,
+        "manual_quote_lines": manual_quote_lines,
+        "target_margin_basis_points": (
+            quote_settings["target_margin_basis_points"] if quote_settings else 3500
+        ),
         "name": project["name"],
         "objective": project.get("objective"),
         "scope": project.get("scope"),
@@ -210,15 +231,12 @@ def launch_approved_project(project_id):
 
         # The price is calculated from the saved project cost and the global
         # rates; the project does not accept a manually entered unit price.
-        manufacturing = calculate_project_manufacturing_cost(
-            feasibility, components=components
-        )
-        calculated = calculate_feasibility({
-            **feasibility,
-            "manufacturing_unit_cost_cents": manufacturing["total_unit_cost_cents"],
-        })
-        unit_cost_cents = calculated["fully_loaded_unit_cost_cents"]
-        sale_price_cents = _suggested_sale_price(unit_cost_cents)
+        quote_preview = get_project_quote_preview(project_id)
+    if quote_preview.get("pricing_warning"):
+        raise ValueError(quote_preview["pricing_warning"])
+    sale_price_cents = int(quote_preview["suggested_unit_price_cents"] or 0)
+    if sale_price_cents <= 0:
+        raise ValueError("O preço sugerido não é válido. Confira os custos da viabilidade.")
 
         unit = connection.execute(
             "SELECT id FROM units WHERE symbol='un' AND active=1"

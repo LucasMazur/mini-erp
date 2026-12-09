@@ -21,6 +21,11 @@ from app.services.project_composition_service import (
     calculate_project_manufacturing_cost, calculate_project_composition_costs,
 )
 from app.services.material_service import list_materials
+from app.services.stock_service import get_stock_valuation
+from app.services.project_launch_service import (
+    APPROVAL_APPROVED, APPROVAL_NOT_APPROVED, get_project_launch_status,
+    launch_approved_project, set_project_approval,
+)
 from app.services.cost_settings_service import get_cost_settings
 
 STATUS_LABELS = {
@@ -34,33 +39,38 @@ STATUS_LABELS = {
 class ProjectComponentForm(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Componente da peça")
+        self.setWindowTitle("Adicionar componente da peça")
+        self.resize(560, 300)
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.material = QComboBox()
         self.material.addItem("Selecione um material", None)
-        for item in list_materials(include_inactive=True):
-            status = "" if item.get("active") else " [INATIVO]"
+        self.materials = {}
+        for item in list_materials():
+            self.materials[item["id"]] = item
             self.material.addItem(
-                f"{item['code']} • {item['name']}{status}", item["id"]
+                f"{item['code']} • {item['name']}", item["id"]
             )
+        self.quantity_label = QLabel("Quantidade por peça")
         self.quantity = QDoubleSpinBox()
         self.quantity.setRange(0.001, 999999)
         self.quantity.setDecimals(3)
         self.quantity.setValue(1)
-        self.manual_cost_enabled = QCheckBox("Informar custo manual (se não houver custo médio no estoque)")
-        self.manual_cost = QDoubleSpinBox()
-        self.manual_cost.setRange(0, 99999999.99)
-        self.manual_cost.setDecimals(2)
-        self.manual_cost.setPrefix("R$ ")
-        self.manual_cost.setGroupSeparatorShown(True)
-        self.manual_cost.setEnabled(False)
-        self.manual_cost_enabled.toggled.connect(self.manual_cost.setEnabled)
+        self.unit_info = QLabel("Unidade: —")
+        self.cost_info = QLabel("Custo médio: selecione um material")
+        self.cost_info.setWordWrap(True)
         form.addRow("Material / componente", self.material)
-        form.addRow("Quantidade por peça", self.quantity)
-        form.addRow("Custo por unidade do material", self.manual_cost_enabled)
-        form.addRow("Custo unitário manual", self.manual_cost)
+        form.addRow(self.quantity_label, self.quantity)
+        form.addRow("Unidade cadastrada", self.unit_info)
+        form.addRow("Custo vindo do estoque", self.cost_info)
         layout.addLayout(form)
+        hint = QLabel(
+            "A unidade e o custo são obtidos do cadastro de materiais e das compras. "
+            "Não é necessário informar preço manual."
+        )
+        hint.setWordWrap(True)
+        hint.setObjectName("page_subtitle")
+        layout.addWidget(hint)
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = QPushButton("Cancelar")
@@ -71,6 +81,40 @@ class ProjectComponentForm(QDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(save)
         layout.addLayout(buttons)
+        self.material.currentIndexChanged.connect(self._update_material_info)
+        self._update_material_info()
+
+    @staticmethod
+    def _format_brl(cents):
+        value = cents / 100
+        return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def _update_material_info(self, *_):
+        material_id = self.material.currentData()
+        material = self.materials.get(material_id)
+        if not material:
+            self.quantity_label.setText("Quantidade por peça")
+            self.unit_info.setText("Unidade: —")
+            self.cost_info.setText("Custo médio: selecione um material")
+            return
+        symbol = material.get("unit_symbol") or "un"
+        self.quantity_label.setText(f"Quantidade por peça ({symbol})")
+        self.unit_info.setText(
+            f"{material.get('unit_name') or 'Unidade'} ({symbol})"
+        )
+        valuation = get_stock_valuation("material", int(material_id))
+        average = valuation["average_cost_cents_per_milli"]
+        unit_cost_cents = round(float(average) * 1000)
+        if valuation["quantity_milli"] <= 0 or unit_cost_cents <= 0:
+            self.cost_info.setText(
+                "Sem custo médio válido no estoque. Registre uma compra desse material."
+            )
+        else:
+            balance = valuation["quantity_milli"] / 1000
+            self.cost_info.setText(
+                f"Custo médio: {self._format_brl(unit_cost_cents)} / {symbol} "
+                f"• Saldo atual: {balance:g} {symbol}"
+            )
 
 
 class ProjectForm(QDialog):

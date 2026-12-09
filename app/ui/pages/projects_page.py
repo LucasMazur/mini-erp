@@ -94,6 +94,7 @@ class ProjectComponentForm(QDialog):
         material_id = self.material.currentData()
         material = self.materials.get(material_id)
         if not material:
+            self.save_button.setEnabled(False)
             self.quantity_label.setText("Quantidade por peça")
             self.unit_info.setText("Unidade: —")
             self.cost_info.setText("Custo médio: selecione um material")

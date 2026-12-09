@@ -448,14 +448,18 @@ class ProjectForm(QDialog):
             + settings["marketplace_fee_basis_points"]
             + settings["sales_tax_basis_points"]
         )
-        available_bps = max(1, 10000 - margin - fee_bps)
+        available_bps = 10000 - margin - fee_bps
         suggested = (
-            result["fully_loaded_unit_cost_cents"] * 10000 + available_bps // 2
-        ) // available_bps
+            (result["fully_loaded_unit_cost_cents"] * 10000 + available_bps // 2)
+            // available_bps
+            if available_bps > 0 else 0
+        )
         price = self._format_brl(
             int(values["expected_sale_price_cents"] or suggested)
         )
         warnings = []
+        if available_bps <= 0:
+            warnings.append("⚠ Margem e taxas globais somam 100% ou mais; ajuste os percentuais.")
         if self.filament_material.currentData() and self.piece_weight.value() > 0 and manufacturing["filament_cost_cents"] == 0:
             warnings.append("⚠ O filamento está sem custo médio no estoque.")
         if any(

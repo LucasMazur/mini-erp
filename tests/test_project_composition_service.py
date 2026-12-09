@@ -3,7 +3,7 @@ from fractions import Fraction
 from app.services import project_composition_service as service
 
 
-def test_composition_costs_weighted_filament_and_component_override(monkeypatch):
+def test_composition_costs_weighted_filament_and_inventory_component_cost(monkeypatch):
     materials = {
         1: {"id": 1, "name": "PLA Preto", "unit_symbol": "g", "unit_name": "Grama"},
         2: {"id": 2, "name": "Argola para chaveiro", "unit_symbol": "un", "unit_name": "Unidade"},
@@ -23,13 +23,13 @@ def test_composition_costs_weighted_filament_and_component_override(monkeypatch)
         components=[{
             "material_id": 2,
             "quantity_milli": 2000,
-            "unit_cost_override_cents": 150,
+            "unit_cost_override_cents": 150,  # ignored: use inventory average
         }],
     )
 
     assert result["filament_cost_cents"] == 60
-    assert result["components_cost_cents"] == 300
-    assert result["material_cost_per_unit_cents"] == 360
+    assert result["components_cost_cents"] == 6
+    assert result["material_cost_per_unit_cents"] == 66
     assert result["components"][0]["name"] == "Argola para chaveiro"
 
 

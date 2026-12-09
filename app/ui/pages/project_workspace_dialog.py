@@ -383,9 +383,16 @@ class ProjectWorkspaceDialog(QDialog):
             lines.append(f"Contingência: {_money(preview['itemized_contingency_cents'])}")
         lines.append(f"Total de custo estimado: {_money(preview['itemized_total_cost_cents'])}")
         lines.append(f"Custo estimado por unidade: {_money(preview['itemized_unit_cost_cents'])}")
-        lines.append(f"Resultado estimado por unidade ao preço usado: {_money(preview['itemized_unit_profit_cents'])}")
+        lines.append(
+            f"Taxas comerciais globais: {preview['commercial_fee_basis_points'] / 100:.2f}% "
+            f"({_money(preview['commercial_fees_per_unit_cents'])} por unidade)"
+        )
+        lines.append(
+            f"Resultado estimado por unidade após taxas: "
+            f"{_money(preview['itemized_unit_profit_cents'])}"
+        )
         if preview["itemized_margin_basis_points"] is not None:
-            lines.append(f"Margem estimada: {preview['itemized_margin_basis_points'] / 100:.1f}%")
+            lines.append(f"Margem estimada após taxas: {preview['itemized_margin_basis_points'] / 100:.1f}%")
         lines.append(f"Preço unitário sugerido pela margem alvo: {_money(preview['suggested_unit_price_cents'])}")
         lines.append(f"Preço unitário usado no orçamento: {_money(preview['selected_unit_price_cents'])}")
         self.costs_total.setText("\n".join(lines))

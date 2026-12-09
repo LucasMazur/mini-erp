@@ -35,17 +35,23 @@ def _validate_product(
     category_id=None,
     labor_cost_per_unit_cents=0,
     variable_cost_per_unit_cents=0,
+    labor_minutes_milli_per_unit=0,
+    machine_minutes_milli_per_unit=0,
+    other_variable_cost_per_unit_cents=0,
 ):
     for value, label in (
         (labor_cost_per_unit_cents, "O custo de mão de obra"),
         (variable_cost_per_unit_cents, "O custo variável"),
+        (labor_minutes_milli_per_unit, "O tempo de mão de obra"),
+        (machine_minutes_milli_per_unit, "O tempo de máquina"),
+        (other_variable_cost_per_unit_cents, "O custo variável adicional"),
     ):
         if (
             not isinstance(value, int)
             or isinstance(value, bool)
             or value < 0
         ):
-            raise ValueError(f"{label} deve ser um valor inteiro não negativo em centavos.")
+            raise ValueError(f"{label} deve ser um valor inteiro não negativo.")
 
     if not name or not name.strip():
         raise ValueError("O nome do produto é obrigatório.")

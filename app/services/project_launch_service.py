@@ -41,6 +41,8 @@ def _project_snapshot_data(project_id):
     for material_id in sorted(material_ids):
         valuation = get_stock_valuation("material", material_id)
         average = valuation["average_cost_cents_per_milli"]
+        if not isinstance(average, Fraction):
+            average = Fraction(average, 1)
         stock_snapshot[str(material_id)] = [
             int(average.numerator), int(average.denominator)
         ]

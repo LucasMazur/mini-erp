@@ -151,6 +151,7 @@ def calculate_project_manufacturing_cost(
         },
         composition["material_cost_per_unit_cents"],
         1,
+        force_usage_model=True,
     )
     unit_total = (
         composition["material_cost_per_unit_cents"]

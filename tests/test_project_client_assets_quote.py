@@ -11,6 +11,7 @@ from app.services.project_cost_service import (
 from app.services.project_quote_service import (
     add_project_quote_line, get_project_quote_preview,
 )
+from app.services import project_quote_service
 
 
 @pytest.fixture
@@ -127,3 +128,28 @@ def test_adding_commercial_lines_keeps_auto_base_line(isolated_database):
     assert len(preview["lines"]) == 3
     assert sum(bool(line.get("is_auto")) for line in preview["lines"]) == 1
     assert preview["total_cents"] == 15385 + 2500 + 1500
+
+def test_quote_price_accounts_for_global_commercial_fees(isolated_database, monkeypatch):
+    project_id = _create_project()
+    add_project_cost_item(
+        project_id, category="material", description="Material",
+        quantity_milli=1000, unit_label="lote", unit_cost_cents=10000,
+    )
+    monkeypatch.setattr(
+        project_quote_service,
+        "get_cost_settings",
+        lambda: {
+            "payment_fee_basis_points": 500,
+            "marketplace_fee_basis_points": 0,
+            "sales_tax_basis_points": 0,
+        },
+    )
+
+    preview = get_project_quote_preview(project_id)
+
+    # 35% target margin + 5% payment fee: 100 / (1 - .35 - .05) = 166.67
+    assert preview["suggested_unit_price_cents"] == 16667
+    assert preview["commercial_fee_basis_points"] == 500
+    assert preview["commercial_fees_per_unit_cents"] == 833
+    assert preview["itemized_margin_basis_points"] == 3500
+

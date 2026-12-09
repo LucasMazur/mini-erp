@@ -344,6 +344,8 @@ class ProjectForm(QDialog):
         layout.addLayout(buttons)
         if project:
             self._load(project)
+        else:
+            self._update_approval_ui()
 
     def _load_clients(self, selected_id=None):
         self.client_link.clear()

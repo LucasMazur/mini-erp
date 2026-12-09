@@ -23,7 +23,8 @@ def _project_snapshot_data(project_id):
     project = None
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT id, name FROM projects WHERE id=?", (project_id,)
+            """SELECT id, name, objective, scope, constraints, deliverables, client_id
+               FROM projects WHERE id=?""", (project_id,)
         ).fetchone()
         if row:
             project = dict(row)
@@ -49,6 +50,11 @@ def _project_snapshot_data(project_id):
         ]
     snapshot = {
         "name": project["name"],
+        "objective": project.get("objective"),
+        "scope": project.get("scope"),
+        "constraints": project.get("constraints"),
+        "deliverables": project.get("deliverables"),
+        "client_id": project.get("client_id"),
         "filament_material_id": feasibility.get("filament_material_id"),
         "piece_weight_grams_milli": int(feasibility.get("piece_weight_grams_milli") or 0),
         "components": [
